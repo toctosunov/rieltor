@@ -1,0 +1,198 @@
+using Unity.Cinemachine;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+[RequireComponent(typeof(Rigidbody))]
+[RequireComponent(typeof(CapsuleCollider))]
+public class PlayerController : MonoBehaviour
+{
+    [Header("Movement")]
+    [SerializeField] private float moveSpeed = 5f;
+    [SerializeField] private float rotationSpeed = 12f;
+
+    [Header("Jump")]
+    [SerializeField] private float jumpForce = 5f;
+    [SerializeField] private Transform groundCheck;
+    [SerializeField] private float groundCheckRadius = 0.2f;
+    [SerializeField] private LayerMask groundLayer;
+
+    [Header("Camera")]
+    [SerializeField] private CinemachineOrbitalFollow orbitalFollow;
+    [SerializeField] private float mouseSensitivity = 0.15f;
+    [SerializeField] private float gamepadSensitivity = 120f;
+
+    private Rigidbody rb;
+
+    private Vector2 moveInput;
+    private Vector2 lookInput;
+
+    private bool jumpRequested;
+
+    private void Awake()
+    {
+        rb = GetComponent<Rigidbody>();
+
+        rb.interpolation = RigidbodyInterpolation.Interpolate;
+        rb.constraints = RigidbodyConstraints.FreezeRotationX |
+                         RigidbodyConstraints.FreezeRotationZ;
+    }
+
+    // Input System
+
+    public void OnMove(InputValue value)
+    {
+        moveInput = value.Get<Vector2>();
+    }
+
+    public void OnLook(InputValue value)
+    {
+        lookInput = value.Get<Vector2>();
+    }
+
+    public void OnJump(InputValue value)
+    {
+        if (value.isPressed)
+        {
+            jumpRequested = true;
+        }
+    }
+
+    // Physics
+
+    private void FixedUpdate()
+    {
+        HandleMovement();
+        HandleRotation();
+        HandleJump();
+    }
+
+    private void HandleMovement()
+    {
+        Transform cameraTransform = Camera.main.transform;
+
+        Vector3 forward = cameraTransform.forward;
+        Vector3 right = cameraTransform.right;
+
+        forward.y = 0f;
+        right.y = 0f;
+
+        forward.Normalize();
+        right.Normalize();
+
+        Vector3 direction =
+            forward * moveInput.y +
+            right * moveInput.x;
+
+        direction = Vector3.ClampMagnitude(direction, 1f);
+
+        Vector3 velocity = rb.linearVelocity;
+
+        velocity.x = direction.x * moveSpeed;
+        velocity.z = direction.z * moveSpeed;
+
+        rb.linearVelocity = velocity;
+    }
+
+    private void HandleRotation()
+    {
+        Vector3 direction = new Vector3(
+            moveInput.x,
+            0f,
+            moveInput.y
+        );
+
+        if (direction.sqrMagnitude < 0.01f)
+            return;
+
+        Transform cameraTransform = Camera.main.transform;
+
+        Vector3 forward = cameraTransform.forward;
+        Vector3 right = cameraTransform.right;
+
+        forward.y = 0f;
+        right.y = 0f;
+
+        forward.Normalize();
+        right.Normalize();
+
+        Vector3 moveDirection =
+            forward * moveInput.y +
+            right * moveInput.x;
+
+        if (moveDirection.sqrMagnitude < 0.01f)
+            return;
+
+        Quaternion targetRotation =
+            Quaternion.LookRotation(moveDirection);
+
+        Quaternion rotation = Quaternion.Slerp(
+            rb.rotation,
+            targetRotation,
+            rotationSpeed * Time.fixedDeltaTime
+        );
+
+        rb.MoveRotation(rotation);
+    }
+
+    private void HandleJump()
+    {
+        if (!jumpRequested)
+            return;
+
+        jumpRequested = false;
+
+        if (!IsGrounded())
+            return;
+
+        Vector3 velocity = rb.linearVelocity;
+        velocity.y = 0f;
+        rb.linearVelocity = velocity;
+
+        rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
+    }
+
+    private bool IsGrounded()
+    {
+        if (groundCheck == null)
+            return false;
+
+        return Physics.CheckSphere(
+            groundCheck.position,
+            groundCheckRadius,
+            groundLayer,
+            QueryTriggerInteraction.Ignore
+        );
+    }
+
+    // Camera
+
+    private void LateUpdate()
+    {
+        HandleCamera();
+    }
+
+
+    private void HandleCamera()
+    {
+        if (orbitalFollow == null)
+            return;
+
+        if (Mouse.current != null && Mouse.current.delta.IsActuated())
+        {
+            orbitalFollow.HorizontalAxis.Value +=
+                lookInput.x * mouseSensitivity;
+
+            orbitalFollow.VerticalAxis.Value -=
+                lookInput.y * mouseSensitivity;
+        }
+        else
+        {
+            orbitalFollow.HorizontalAxis.Value +=
+                lookInput.x * gamepadSensitivity * Time.deltaTime;
+
+            orbitalFollow.VerticalAxis.Value -=
+                lookInput.y * gamepadSensitivity * Time.deltaTime;
+        }
+    }
+
+}
