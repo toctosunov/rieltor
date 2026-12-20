@@ -1,9 +1,10 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 /// <summary>
 /// Entry point for the 3D house scene. Reads which house was bought
-/// (GameSession.SelectedHouse), assembles the floor plan via
-/// RoomAssembler, and drops the player inside the entry room.
+/// (GameSession.SelectedHouse), gets its persisted Layout Seed, assembles
+/// the floor plan + dirt/ghosts via RoomAssembler, and drops the player
+/// inside the entry room.
 /// </summary>
 public class HouseSceneEntry : MonoBehaviour
 {
@@ -31,7 +32,17 @@ public class HouseSceneEntry : MonoBehaviour
             return;
         }
 
-        var result = RoomAssembler.Assemble(house, roomsParent, cellSize);
+        int seed = PurchasedHousesManager.Instance != null
+            ? PurchasedHousesManager.Instance.GetSeed(house)
+            : Random.Range(int.MinValue, int.MaxValue);
+
+        var result = RoomAssembler.Assemble(house, roomsParent, cellSize, seed);
+
+        if (!result.success)
+            Debug.LogWarning("HouseSceneEntry: house layout generation did not fully succeed - the house may be incomplete. See earlier warnings/errors.");
+
+        HouseRuntimeState.CurrentHouseCondition = result.conditionTracker;
+
         SpawnPlayer(result.entryRoom);
     }
 
@@ -54,7 +65,7 @@ public class HouseSceneEntry : MonoBehaviour
         }
         else if (playerPrefab != null)
         {
-            Object.Instantiate(playerPrefab, pos, rot);
+            Instantiate(playerPrefab, pos, rot);
         }
         else
         {

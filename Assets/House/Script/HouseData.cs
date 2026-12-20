@@ -18,27 +18,34 @@ public class HouseData : ScriptableObject
     public int baseSellValue;       // value before any cleaning/renovation is applied
     public int maxPossibleValue;    // value if fully cleaned, exorcised and renovated
 
-    [Header("Scene / Generation")]
-    public string sceneToLoad;              // name of the 3D scene to load (or a shared "HouseInterior" scene)
-    public RoomModuleSet[] possibleRooms;   // pools of room prefabs this house can randomly draw from
-    public int roomCount = 4;               // how many rooms to assemble for this house
+    [Header("Scene")]
+    public string sceneToLoad;      // name of the 3D scene to load (or a shared "HouseInterior" scene)
 
-    [Header("Content")]
+    [Header("Layout Rules (TЗ section 3.1)")]
+    [Tooltip("Chance the Kitchen attaches directly to the Living Room instead of the hallway.")]
+    [Range(0f, 1f)] public float kitchenAttachToLivingRoomChance = 0.5f;
+    public bool includeBathroom = true;
+    public int minBedrooms = 1;
+    public int maxBedrooms = 3;
+
+    [Header("Generation Safety (TЗ section 9)")]
+    [Tooltip("How many times to retry generation with a new seed before giving up.")]
+    public int maxGenerationAttempts = 5;
+
+    [Header("Room Geometry (TЗ section 4, simplified to boxes for now)")]
+    public float wallHeight = 3f;
+    public float wallThickness = 0.2f;
+    public float floorThickness = 0.2f;
+    public float doorWidth = 1.2f;
+
+    [Header("Content (TЗ section 7)")]
+    [Tooltip("0-100. Rolled once per house visit, then converted into a number of dirt spots per room.")]
+    public int minDirtLevel;
+    public int maxDirtLevel;
+    [Tooltip("How many dirt spots a room gets at dirtLevel = 100.")]
+    public int maxDirtSpotsPerRoom = 5;
     public int minGhosts;
     public int maxGhosts;
-    public int minDirtLevel;   // 0-100, used to scale cleaning task count
-    public int maxDirtLevel;
 
     public bool isUnlocked;    // whether it currently shows up as purchasable
-}
-
-/// <summary>
-/// A pool of interchangeable room prefabs for one "slot" in the house
-/// (e.g. all possible kitchens, all possible bedrooms).
-/// </summary>
-[System.Serializable]
-public class RoomModuleSet
-{
-    public string roomType;       // "Kitchen", "Bedroom", "Basement", etc.
-    public GameObject[] prefabVariants;
 }
