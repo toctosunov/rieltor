@@ -43,15 +43,17 @@ public class HouseSceneEntry : MonoBehaviour
 
         HouseRuntimeState.CurrentHouseCondition = result.conditionTracker;
 
-        SpawnPlayer(result.entryRoom);
+        var player = SpawnPlayer(result.entryRoom);
+        EnsurePlayerInteractor(player);
+        EnsureProgressHud();
     }
 
-    void SpawnPlayer(GameObject entryRoom)
+    GameObject SpawnPlayer(GameObject entryRoom)
     {
         if (entryRoom == null)
         {
             Debug.LogWarning("HouseSceneEntry: no entry room was generated, cannot position player.");
-            return;
+            return existingPlayer != null ? existingPlayer.gameObject : null;
         }
 
         var spawnPoint = FindSpawnPoint(entryRoom);
@@ -62,15 +64,41 @@ public class HouseSceneEntry : MonoBehaviour
         {
             existingPlayer.position = pos;
             existingPlayer.rotation = rot;
+            return existingPlayer.gameObject;
         }
-        else if (playerPrefab != null)
-        {
-            Instantiate(playerPrefab, pos, rot);
-        }
-        else
-        {
-            Debug.LogWarning("HouseSceneEntry: no existingPlayer or playerPrefab assigned.");
-        }
+
+        if (playerPrefab != null)
+            return Instantiate(playerPrefab, pos, rot);
+
+        Debug.LogWarning("HouseSceneEntry: no existingPlayer or playerPrefab assigned.");
+        return null;
+    }
+
+    // PlayerInput (Send Messages) only delivers OnClean to components on its own
+    // GameObject, so the interactor has to live on the player root.
+    void EnsurePlayerInteractor(GameObject player)
+    {
+        if (player == null) return;
+        if (player.GetComponent<PlayerInteractor>() == null)
+            player.AddComponent<PlayerInteractor>();
+    }
+
+    // Builds a minimal "Уборка / Призраки" readout if the scene has no ProgressHUD.
+    void EnsureProgressHud()
+    {
+        if (FindFirstObjectByType<ProgressHUD>() != null) return;
+
+        var text = RuntimeHud.CreateText(
+            "ProgressText",
+            anchor: new Vector2(0f, 1f),
+            pivot: new Vector2(0f, 1f),
+            anchoredPosition: new Vector2(30f, -30f),
+            size: new Vector2(1100f, 70f),
+            alignment: TMPro.TextAlignmentOptions.TopLeft,
+            fontSize: 36f);
+
+        var hud = text.gameObject.AddComponent<ProgressHUD>();
+        hud.progressText = text;
     }
 
     Transform FindSpawnPoint(GameObject room)

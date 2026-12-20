@@ -5,15 +5,15 @@ using System;
 /// without fixed templates: Entrance -> Hallway backbone, with LivingRoom,
 /// Kitchen, Bathroom and a random number of Bedrooms branching off it.
 ///
-/// A hallway segment only gets up to 3 branch rooms (its 4th grid side is
-/// reserved for the connection back to the previous segment/entrance), so
+/// A hallway segment only gets up to 2 branch rooms (its other 2 grid sides are
+/// reserved for the link back and the link to the next segment), so
 /// when a house needs more rooms than one segment can hold, a new Hallway
 /// node is chained on automatically. This keeps every node's degree <= 4,
 /// which GraphLayoutPlacer needs to embed the graph on a 4-neighbor grid.
 /// </summary>
 public static class HouseGraphGenerator
 {
-    private const int MaxBranchesPerHallwaySegment = 3;
+    private const int MaxBranchesPerHallwaySegment = 2;
 
     public static HouseGraph Generate(HouseData house, Random rng)
     {

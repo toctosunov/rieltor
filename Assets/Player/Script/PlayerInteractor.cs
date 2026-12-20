@@ -1,21 +1,26 @@
+using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Raycasts forward each frame to find an IInteractable (DirtSpot, Ghost, ...),
+/// Aims from the camera to find an IInteractable (DirtSpot, Ghost, ...),
 /// shows its prompt and drives hold-to-complete interaction.
 /// Input comes from PlayerInput (Send Messages): bind the "Clean" action in Player Actions.
-/// Must sit on the same GameObject as the PlayerInput component.
+/// Must sit on the same GameObject as the PlayerInput component
+/// (HouseSceneEntry adds it automatically if the player doesn't have it).
 /// </summary>
 public class PlayerInteractor : MonoBehaviour
 {
     [Header("Raycast")]
     public Camera cam;                     // defaults to Camera.main if left empty
-    public float interactRange = 3f;
+    [Tooltip("Max distance from the PLAYER to the target (not from the camera).")]
+    public float interactRange = 3.5f;
+    [Tooltip("Thickness of the aiming ray; makes small objects (dirt) easier to hit.")]
+    public float aimRadius = 0.25f;
 
     [Header("UI (optional)")]
-    public TextMeshProUGUI promptText;
+    public TextMeshProUGUI promptText;     // created automatically if left empty
 
     private IInteractable _current;
     private bool _isHolding;
@@ -23,6 +28,18 @@ public class PlayerInteractor : MonoBehaviour
     private void Awake()
     {
         if (cam == null) cam = Camera.main;
+
+        if (promptText == null)
+        {
+            promptText = RuntimeHud.CreateText(
+                "InteractPrompt",
+                anchor: new Vector2(0.5f, 0.2f),
+                pivot: new Vector2(0.5f, 0.5f),
+                anchoredPosition: Vector2.zero,
+                size: new Vector2(1400f, 80f),
+                alignment: TextAlignmentOptions.Center,
+                fontSize: 40f);
+        }
     }
 
     // Input System (PlayerInput -> Send Messages)
@@ -66,10 +83,33 @@ public class PlayerInteractor : MonoBehaviour
 
     private IInteractable Raycast()
     {
-        if (cam == null) return null;
+        if (cam == null)
+        {
+            cam = Camera.main;
+            if (cam == null) return null;
+        }
 
-        if (Physics.Raycast(cam.transform.position, cam.transform.forward, out var hit, interactRange))
-            return hit.collider.GetComponent<IInteractable>();
+        Vector3 origin = cam.transform.position;
+        Vector3 dir = cam.transform.forward;
+
+        // The camera orbits BEHIND the player, so the ray has to travel
+        // past the player before it can reach anything in front of them.
+        float maxDistance = Vector3.Distance(origin, transform.position) + interactRange;
+
+        var hits = Physics.SphereCastAll(origin, aimRadius, dir, maxDistance, ~0, QueryTriggerInteraction.Ignore);
+        Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+        foreach (var hit in hits)
+        {
+            // Skip the player's own colliders (capsule + child meshes).
+            if (hit.collider.transform.IsChildOf(transform)) continue;
+
+            var interactable = hit.collider.GetComponentInParent<IInteractable>();
+            if (interactable == null) return null; // a wall or other object blocks the view
+
+            Vector3 closest = hit.collider.ClosestPoint(transform.position);
+            return Vector3.Distance(transform.position, closest) <= interactRange ? interactable : null;
+        }
 
         return null;
     }
