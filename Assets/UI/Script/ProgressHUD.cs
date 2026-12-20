@@ -1,15 +1,15 @@
 using System.Collections;
+using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 /// <summary>
 /// Minimal on-screen progress readout: "Уборка: X% | Призраки: Y%".
-/// Attach to any UI Text in the house scene's Canvas; it finds the
-/// current house's tracker on its own via HouseRuntimeState.
+/// Attach to any TextMeshProUGUI in the house scene's Canvas; it finds
+/// the current house's tracker on its own via HouseRuntimeState.
 /// </summary>
 public class ProgressHUD : MonoBehaviour
 {
-    public Text progressText;
+    public TextMeshProUGUI progressText;
 
     private HouseConditionTracker _tracker;
 

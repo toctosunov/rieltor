@@ -1,5 +1,5 @@
+using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 /// <summary>
 /// Put this on the player (or its camera). Raycasts forward each frame to
@@ -14,7 +14,7 @@ public class PlayerInteractor : MonoBehaviour
     public KeyCode interactKey = KeyCode.E;
 
     [Header("UI (optional)")]
-    public Text promptText;                // shows "Hold E to clean" etc., blank when nothing targeted
+    public TextMeshProUGUI promptText;     // shows "Hold E to clean" etc., blank when nothing targeted
 
     private IInteractable _current;
     private bool _isHolding;
