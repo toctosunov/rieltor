@@ -13,6 +13,12 @@ using UnityEngine;
 /// </summary>
 public static class RoomGeometryBuilder
 {
+    // Cached lookup of the "Walls" layer index, so Cinemachine's
+    // CinemachineCollider / CinemachineDeoccluder extension can be told to
+    // avoid exactly the generated room geometry (floor/ceiling/walls) and
+    // stop the camera clipping through walls. -2 means "not looked up yet".
+    private static int _cachedWallsLayer = -2;
+
     public static GameObject Build(Transform parent, Vector2Int cell, float cellSize, DoorDirections doors, RoomType type, HouseData house)
     {
         var root = new GameObject($"{type}_{cell.x}_{cell.y}");
@@ -25,13 +31,15 @@ public static class RoomGeometryBuilder
         float doorWidth = Mathf.Min(house.doorWidth, cellSize - 0.4f);
         float floorThickness = house.floorThickness;
 
-        BuildFloor(root.transform, cellSize, floorThickness, type);
-        BuildCeiling(root.transform, cellSize, floorThickness, wallHeight);
+        int wallsLayer = GetWallsLayer();
 
-        BuildWallSide(root.transform, DoorDirections.North, doors, cellSize, half, wallHeight, wallThickness, doorWidth);
-        BuildWallSide(root.transform, DoorDirections.South, doors, cellSize, half, wallHeight, wallThickness, doorWidth);
-        BuildWallSide(root.transform, DoorDirections.East, doors, cellSize, half, wallHeight, wallThickness, doorWidth);
-        BuildWallSide(root.transform, DoorDirections.West, doors, cellSize, half, wallHeight, wallThickness, doorWidth);
+        BuildFloor(root.transform, cellSize, floorThickness, type, wallsLayer);
+        BuildCeiling(root.transform, cellSize, floorThickness, wallHeight, wallsLayer);
+
+        BuildWallSide(root.transform, DoorDirections.North, doors, cellSize, half, wallHeight, wallThickness, doorWidth, wallsLayer);
+        BuildWallSide(root.transform, DoorDirections.South, doors, cellSize, half, wallHeight, wallThickness, doorWidth, wallsLayer);
+        BuildWallSide(root.transform, DoorDirections.East, doors, cellSize, half, wallHeight, wallThickness, doorWidth, wallsLayer);
+        BuildWallSide(root.transform, DoorDirections.West, doors, cellSize, half, wallHeight, wallThickness, doorWidth, wallsLayer);
 
         // Spawn point at the room's center. Requires a "PlayerSpawn" tag to
         // exist in the project (Edit -> Project Settings -> Tags and Layers).
@@ -43,7 +51,7 @@ public static class RoomGeometryBuilder
         return root;
     }
 
-    private static void BuildFloor(Transform parent, float cellSize, float thickness, RoomType type)
+    private static void BuildFloor(Transform parent, float cellSize, float thickness, RoomType type, int layer)
     {
         var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
         floor.name = "Floor";
@@ -51,19 +59,21 @@ public static class RoomGeometryBuilder
         floor.transform.localPosition = new Vector3(0f, -thickness / 2f, 0f);
         floor.transform.localScale = new Vector3(cellSize, thickness, cellSize);
         TintRenderer(floor, GetColorForType(type));
+        SetLayer(floor, layer);
     }
 
-    private static void BuildCeiling(Transform parent, float cellSize, float thickness, float wallHeight)
+    private static void BuildCeiling(Transform parent, float cellSize, float thickness, float wallHeight, int layer)
     {
         var ceiling = GameObject.CreatePrimitive(PrimitiveType.Cube);
         ceiling.name = "Ceiling";
         ceiling.transform.SetParent(parent, false);
         ceiling.transform.localPosition = new Vector3(0f, wallHeight + thickness / 2f, 0f);
         ceiling.transform.localScale = new Vector3(cellSize, thickness, cellSize);
+        SetLayer(ceiling, layer);
     }
 
     private static void BuildWallSide(Transform parent, DoorDirections side, DoorDirections doors, float cellSize, float half,
-        float wallHeight, float wallThickness, float doorWidth)
+        float wallHeight, float wallThickness, float doorWidth, int layer)
     {
         bool hasDoor = (doors & side) != 0;
         bool runsAlongX = side == DoorDirections.North || side == DoorDirections.South;
@@ -82,7 +92,7 @@ public static class RoomGeometryBuilder
             Vector3 size = runsAlongX
                 ? new Vector3(cellSize, wallHeight, wallThickness)
                 : new Vector3(wallThickness, wallHeight, cellSize);
-            CreateWallCube(parent, side.ToString(), new Vector3(wallX, wallHeight / 2f, wallZ), size);
+            CreateWallCube(parent, side.ToString(), new Vector3(wallX, wallHeight / 2f, wallZ), size, layer);
             return;
         }
 
@@ -95,30 +105,48 @@ public static class RoomGeometryBuilder
         if (runsAlongX)
         {
             Vector3 size = new Vector3(segmentLength, wallHeight, wallThickness);
-            CreateWallCube(parent, side + "_A", new Vector3(wallX - segOffset, wallHeight / 2f, wallZ), size);
-            CreateWallCube(parent, side + "_B", new Vector3(wallX + segOffset, wallHeight / 2f, wallZ), size);
+            CreateWallCube(parent, side + "_A", new Vector3(wallX - segOffset, wallHeight / 2f, wallZ), size, layer);
+            CreateWallCube(parent, side + "_B", new Vector3(wallX + segOffset, wallHeight / 2f, wallZ), size, layer);
         }
         else
         {
             Vector3 size = new Vector3(wallThickness, wallHeight, segmentLength);
-            CreateWallCube(parent, side + "_A", new Vector3(wallX, wallHeight / 2f, wallZ - segOffset), size);
-            CreateWallCube(parent, side + "_B", new Vector3(wallX, wallHeight / 2f, wallZ + segOffset), size);
+            CreateWallCube(parent, side + "_A", new Vector3(wallX, wallHeight / 2f, wallZ - segOffset), size, layer);
+            CreateWallCube(parent, side + "_B", new Vector3(wallX, wallHeight / 2f, wallZ + segOffset), size, layer);
         }
     }
 
-    private static void CreateWallCube(Transform parent, string name, Vector3 localPos, Vector3 size)
+    private static void CreateWallCube(Transform parent, string name, Vector3 localPos, Vector3 size, int layer)
     {
         var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
         wall.name = $"Wall_{name}";
         wall.transform.SetParent(parent, false);
         wall.transform.localPosition = localPos;
         wall.transform.localScale = size;
+        SetLayer(wall, layer);
     }
 
     private static void TintRenderer(GameObject go, Color color)
     {
         var renderer = go.GetComponent<Renderer>();
         if (renderer != null) renderer.material.color = color;
+    }
+
+    private static int GetWallsLayer()
+    {
+        if (_cachedWallsLayer == -2)
+        {
+            _cachedWallsLayer = LayerMask.NameToLayer("Walls");
+            if (_cachedWallsLayer == -1)
+                Debug.LogWarning("RoomGeometryBuilder: no 'Walls' layer found (Edit > Project Settings > Tags and Layers > Layers, add a user layer named exactly 'Walls'). " +
+                                  "Generated rooms will stay on the Default layer, so Cinemachine's collider extension won't be able to target them specifically.");
+        }
+        return _cachedWallsLayer;
+    }
+
+    private static void SetLayer(GameObject go, int layer)
+    {
+        if (layer >= 0) go.layer = layer;
     }
 
     // Just so different room types are visually distinguishable before real
