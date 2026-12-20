@@ -102,7 +102,15 @@ public class PlayerController : MonoBehaviour
         );
 
         if (direction.sqrMagnitude < 0.01f)
+        {
+            // Y rotation isn't frozen (we need it free to turn the player),
+            // so physics contacts (standing against a wall/floor collider)
+            // can impart a small residual angular velocity that otherwise
+            // never gets cancelled while there's no move input, making the
+            // character slowly spin in place. Stop that here.
+            rb.angularVelocity = Vector3.zero;
             return;
+        }
 
         Transform cameraTransform = Camera.main.transform;
 
