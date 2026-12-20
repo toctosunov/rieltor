@@ -3,8 +3,8 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Tiny helper that creates on-screen TextMeshPro texts at runtime, so
-/// gameplay scripts (interaction prompt, progress HUD) still show something
+/// Tiny helper that creates on-screen TextMeshPro texts and overlays at runtime, so
+/// gameplay scripts (interaction prompt, progress HUD, fear) still show something
 /// when nobody has built a Canvas for them in the scene.
 /// </summary>
 public static class RuntimeHud
@@ -48,5 +48,24 @@ public static class RuntimeHud
         text.raycastTarget = false;
         text.text = string.Empty;
         return text;
+    }
+
+    /// <summary>Full-screen coloured image, drawn behind the texts (used for the scare flash).</summary>
+    public static Image CreateOverlay(string name, Color color)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(GetCanvas().transform, false);
+
+        var rect = (RectTransform)go.transform;
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+        rect.SetAsFirstSibling();
+
+        var image = go.AddComponent<Image>();
+        image.color = color;
+        image.raycastTarget = false;
+        return image;
     }
 }

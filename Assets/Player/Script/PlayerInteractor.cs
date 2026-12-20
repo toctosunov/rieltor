@@ -1,34 +1,36 @@
-using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Aims from the camera to find an IInteractable (DirtSpot, Ghost, ...),
-/// shows its prompt and drives hold-to-complete interaction.
+/// Finds the nearest IInteractable (DirtSpot, Ghost, ...) around the PLAYER
+/// (not along the camera ray - in third person the camera always looks at the
+/// player, so a camera ray can't aim at things next to them), shows its prompt
+/// and drives hold-to-complete interaction.
 /// Input comes from PlayerInput (Send Messages): bind the "Clean" action in Player Actions.
 /// Must sit on the same GameObject as the PlayerInput component
 /// (HouseSceneEntry adds it automatically if the player doesn't have it).
 /// </summary>
 public class PlayerInteractor : MonoBehaviour
 {
-    [Header("Raycast")]
-    public Camera cam;                     // defaults to Camera.main if left empty
-    [Tooltip("Max distance from the PLAYER to the target (not from the camera).")]
+    [Header("Interaction")]
+    [Tooltip("Max distance from the player to the object. Doesn't depend on where the camera looks.")]
     public float interactRange = 3.5f;
-    [Tooltip("Thickness of the aiming ray; makes small objects (dirt) easier to hit.")]
-    public float aimRadius = 0.25f;
+    [Tooltip("Height above the player's pivot of the point used for line-of-sight checks.")]
+    public float eyeOffset = 0.5f;
+    [Tooltip("While holding, the target may drift this much further away before the hold breaks.")]
+    public float holdRangeBonus = 0.7f;
 
     [Header("UI (optional)")]
     public TextMeshProUGUI promptText;     // created automatically if left empty
 
     private IInteractable _current;
+    private Component _currentComp;
+    private bool _buttonDown;
     private bool _isHolding;
 
     private void Awake()
     {
-        if (cam == null) cam = Camera.main;
-
         if (promptText == null)
         {
             promptText = RuntimeHud.CreateText(
@@ -46,72 +48,101 @@ public class PlayerInteractor : MonoBehaviour
 
     public void OnClean(InputValue value)
     {
-        if (value.isPressed)
-        {
-            if (_current == null) return;
-
-            _isHolding = true;
-            _current.OnInteractStart(this);
-        }
-        else if (_isHolding)
-        {
-            _current?.OnInteractCanceled(this);
-            _isHolding = false;
-        }
+        _buttonDown = value.isPressed;
+        if (!_buttonDown) StopHolding();
     }
 
     // Logic
 
     private void Update()
     {
-        var target = Raycast();
+        // Keep the current target while holding as long as it stays reachable.
+        bool keep = _isHolding && _currentComp != null && IsReachable(_currentComp, interactRange + holdRangeBonus);
 
-        // The player looked away while holding -> cancel,
-        // a new press is needed to start again.
-        if (_isHolding && target != _current)
+        if (!keep)
         {
-            _current?.OnInteractCanceled(this);
-            _isHolding = false;
+            StopHolding();
+            SelectTarget();
         }
 
-        _current = target;
         UpdatePromptUI();
+
+        // Holding E and walking on: start the next target automatically.
+        if (_buttonDown && !_isHolding && _current != null)
+        {
+            _isHolding = true;
+            _current.OnInteractStart(this);
+        }
 
         if (_isHolding && _current != null)
             _current.OnInteractHeld(this, Time.deltaTime);
     }
 
-    private IInteractable Raycast()
+    private void StopHolding()
     {
-        if (cam == null)
+        if (!_isHolding) return;
+
+        if (_currentComp != null)
+            _current.OnInteractCanceled(this);
+
+        _isHolding = false;
+    }
+
+    private void SelectTarget()
+    {
+        _current = null;
+        _currentComp = null;
+
+        Vector3 origin = transform.position;
+        var cols = Physics.OverlapSphere(origin, interactRange, ~0, QueryTriggerInteraction.Collide);
+
+        float best = float.MaxValue;
+        foreach (var col in cols)
         {
-            cam = Camera.main;
-            if (cam == null) return null;
+            if (col.transform.IsChildOf(transform)) continue;
+
+            var interactable = col.GetComponentInParent<IInteractable>();
+            if (interactable == null) continue;
+
+            float d = Vector3.Distance(origin, col.ClosestPoint(origin));
+            if (d > interactRange || d >= best) continue;
+            if (!HasLineOfSight(col)) continue;
+
+            best = d;
+            _current = interactable;
+            _currentComp = interactable as Component;
         }
+    }
 
-        Vector3 origin = cam.transform.position;
-        Vector3 dir = cam.transform.forward;
+    private bool IsReachable(Component comp, float range)
+    {
+        var col = comp.GetComponent<Collider>();
+        if (col == null) return false;
 
-        // The camera orbits BEHIND the player, so the ray has to travel
-        // past the player before it can reach anything in front of them.
-        float maxDistance = Vector3.Distance(origin, transform.position) + interactRange;
+        Vector3 origin = transform.position;
+        if (Vector3.Distance(origin, col.ClosestPoint(origin)) > range) return false;
+        return HasLineOfSight(col);
+    }
 
-        var hits = Physics.SphereCastAll(origin, aimRadius, dir, maxDistance, ~0, QueryTriggerInteraction.Ignore);
-        Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+    // Only walls (static colliders) block the view. Furniture, flying objects
+    // and other interactables are treated as transparent.
+    private bool HasLineOfSight(Collider target)
+    {
+        Vector3 from = transform.position + Vector3.up * eyeOffset;
+        Vector3 to = target.bounds.center;
+        Vector3 delta = to - from;
+        float dist = delta.magnitude;
+        if (dist < 0.01f) return true;
 
-        foreach (var hit in hits)
+        var hits = Physics.RaycastAll(from, delta / dist, dist, ~0, QueryTriggerInteraction.Ignore);
+        foreach (var h in hits)
         {
-            // Skip the player's own colliders (capsule + child meshes).
-            if (hit.collider.transform.IsChildOf(transform)) continue;
-
-            var interactable = hit.collider.GetComponentInParent<IInteractable>();
-            if (interactable == null) return null; // a wall or other object blocks the view
-
-            Vector3 closest = hit.collider.ClosestPoint(transform.position);
-            return Vector3.Distance(transform.position, closest) <= interactRange ? interactable : null;
+            if (h.collider.transform.IsChildOf(transform)) continue;
+            if (h.rigidbody != null) continue;
+            if (h.collider.GetComponentInParent<IInteractable>() != null) continue;
+            return false;
         }
-
-        return null;
+        return true;
     }
 
     private void UpdatePromptUI()

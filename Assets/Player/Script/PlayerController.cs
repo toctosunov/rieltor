@@ -87,10 +87,15 @@ public class PlayerController : MonoBehaviour
 
         Vector3 velocity = rb.linearVelocity;
 
-        velocity.x = direction.x * moveSpeed;
-        velocity.z = direction.z * moveSpeed;
+        velocity.x = direction.x * moveSpeed * FearSpeedMultiplier();
+        velocity.z = direction.z * moveSpeed * FearSpeedMultiplier();
 
         rb.linearVelocity = velocity;
+    }
+
+    private float FearSpeedMultiplier()
+    {
+        return PlayerFear.Instance != null ? PlayerFear.Instance.SpeedMultiplier : 1f;
     }
 
     private void HandleRotation()

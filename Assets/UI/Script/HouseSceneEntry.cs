@@ -3,8 +3,8 @@ using UnityEngine;
 /// <summary>
 /// Entry point for the 3D house scene. Reads which house was bought
 /// (GameSession.SelectedHouse), gets its persisted Layout Seed, assembles
-/// the floor plan + dirt/ghosts via RoomAssembler, and drops the player
-/// inside the entry room.
+/// the floor plan + furniture/dirt/ghosts via RoomAssembler, and drops the
+/// player inside the entry room.
 /// </summary>
 public class HouseSceneEntry : MonoBehaviour
 {
@@ -32,6 +32,10 @@ public class HouseSceneEntry : MonoBehaviour
             return;
         }
 
+        // Locked + hidden cursor for third-person play (Esc releases it).
+        if (FindFirstObjectByType<CursorLocker>() == null)
+            new GameObject("CursorLocker").AddComponent<CursorLocker>();
+
         int seed = PurchasedHousesManager.Instance != null
             ? PurchasedHousesManager.Instance.GetSeed(house)
             : Random.Range(int.MinValue, int.MaxValue);
@@ -44,7 +48,7 @@ public class HouseSceneEntry : MonoBehaviour
         HouseRuntimeState.CurrentHouseCondition = result.conditionTracker;
 
         var player = SpawnPlayer(result.entryRoom);
-        EnsurePlayerInteractor(player);
+        EnsurePlayerComponents(player);
         EnsureProgressHud();
     }
 
@@ -75,12 +79,17 @@ public class HouseSceneEntry : MonoBehaviour
     }
 
     // PlayerInput (Send Messages) only delivers OnClean to components on its own
-    // GameObject, so the interactor has to live on the player root.
-    void EnsurePlayerInteractor(GameObject player)
+    // GameObject, so the interactor has to live on the player root. PlayerFear
+    // is the target ghosts try to scare.
+    void EnsurePlayerComponents(GameObject player)
     {
         if (player == null) return;
+
         if (player.GetComponent<PlayerInteractor>() == null)
             player.AddComponent<PlayerInteractor>();
+
+        if (player.GetComponent<PlayerFear>() == null)
+            player.AddComponent<PlayerFear>();
     }
 
     // Builds a minimal "Уборка / Призраки" readout if the scene has no ProgressHUD.

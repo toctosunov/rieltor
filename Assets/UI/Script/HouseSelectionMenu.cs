@@ -28,6 +28,8 @@ public class HouseSelectionMenu : MonoBehaviour
 
     void Start()
     {
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
         confirmYesButton.onClick.AddListener(OnConfirmYes);
         confirmNoButton.onClick.AddListener(OnConfirmNo);
         if (confirmPopup != null) confirmPopup.SetActive(false);
