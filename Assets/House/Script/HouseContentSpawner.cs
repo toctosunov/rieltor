@@ -18,8 +18,8 @@ public static class HouseContentSpawner
         trackerGO.transform.SetParent(parent, false);
         var tracker = trackerGO.AddComponent<HouseConditionTracker>();
 
-        var conditionRng = new Random(unchecked(layoutSeed * 486187739 + 1));
-        var eventRng = new Random(unchecked(layoutSeed * 1000003 + 7));
+        var conditionRng = new System.Random(unchecked(layoutSeed * 486187739 + 1));
+        var eventRng = new System.Random(unchecked(layoutSeed * 1000003 + 7));
 
         int dirtLevel = conditionRng.Next(house.minDirtLevel, house.maxDirtLevel + 1);
         foreach (var room in rooms)
@@ -31,7 +31,7 @@ public static class HouseContentSpawner
         return tracker;
     }
 
-    private static void SpawnDirtInRoom(GameObject room, HouseData house, int dirtLevel, float cellSize, Random rng, HouseConditionTracker tracker)
+    private static void SpawnDirtInRoom(GameObject room, HouseData house, int dirtLevel, float cellSize, System.Random rng, HouseConditionTracker tracker)
     {
         int count = Mathf.RoundToInt(Mathf.Lerp(0, house.maxDirtSpotsPerRoom, dirtLevel / 100f));
         float half = Mathf.Max(0.5f, cellSize / 2f - 1f); // keep dirt away from the walls
@@ -51,7 +51,7 @@ public static class HouseContentSpawner
         }
     }
 
-    private static void SpawnGhosts(List<RoomAssembler.RoomInstance> rooms, int ghostCount, float cellSize, Random rng, HouseConditionTracker tracker)
+    private static void SpawnGhosts(List<RoomAssembler.RoomInstance> rooms, int ghostCount, float cellSize, System.Random rng, HouseConditionTracker tracker)
     {
         // Keep the entrance ghost-free so the player always has a safe room to start in.
         var eligible = rooms.Where(r => r.type != RoomType.Entrance).ToList();
@@ -77,5 +77,5 @@ public static class HouseContentSpawner
         }
     }
 
-    private static float NextFloat(Random rng, float min, float max) => (float)(rng.NextDouble() * (max - min) + min);
+    private static float NextFloat(System.Random rng, float min, float max) => (float)(rng.NextDouble() * (max - min) + min);
 }

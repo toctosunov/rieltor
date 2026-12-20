@@ -42,7 +42,7 @@ public static class RoomAssembler
                 // Salt the seed per attempt so a retry explores a different
                 // layout instead of deterministically failing the same way.
                 int attemptSeed = seed + attempt * 7919;
-                var rng = new Random(attemptSeed);
+                var rng = new System.Random(attemptSeed);
 
                 var graph = HouseGraphGenerator.Generate(house, rng);
 

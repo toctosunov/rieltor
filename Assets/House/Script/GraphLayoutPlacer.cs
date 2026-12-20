@@ -38,7 +38,7 @@ public static class GraphLayoutPlacer
         DoorDirections.West,
     };
 
-    public static bool TryPlace(HouseGraph graph, Random rng, out PlacementResult result)
+    public static bool TryPlace(HouseGraph graph, System.Random rng, out PlacementResult result)
     {
         result = new PlacementResult();
         var occupied = new HashSet<Vector2Int>();
@@ -117,7 +117,7 @@ public static class GraphLayoutPlacer
         }
     }
 
-    private static int[] ShuffledDirectionIndices(Random rng)
+    private static int[] ShuffledDirectionIndices(System.Random rng)
     {
         var arr = new[] { 0, 1, 2, 3 };
         for (int i = arr.Length - 1; i > 0; i--)
@@ -128,7 +128,7 @@ public static class GraphLayoutPlacer
         return arr;
     }
 
-    private static void Shuffle(List<int> list, Random rng)
+    private static void Shuffle(List<int> list, System.Random rng)
     {
         for (int i = list.Count - 1; i > 0; i--)
         {
