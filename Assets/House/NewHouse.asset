@@ -20,10 +20,18 @@ MonoBehaviour:
   baseSellValue: 0
   maxPossibleValue: 0
   sceneToLoad: House
-  possibleRooms: []
-  roomCount: 4
-  minGhosts: 0
-  maxGhosts: 0
-  minDirtLevel: 0
-  maxDirtLevel: 0
-  isUnlocked: 1
+  kitchenAttachToLivingRoomChance: 0.5
+  includeBathroom: 1
+  minBedrooms: 1
+  maxBedrooms: 3
+  maxGenerationAttempts: 10
+  wallHeight: 3
+  wallThickness: 0.2
+  floorThickness: 0.2
+  doorWidth: 1.2
+  minDirtLevel: 1
+  maxDirtLevel: 5
+  maxDirtSpotsPerRoom: 5
+  minGhosts: 1
+  maxGhosts: 5
+  isUnlocked: 0
