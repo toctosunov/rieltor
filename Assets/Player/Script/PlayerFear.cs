@@ -51,6 +51,7 @@ public class PlayerFear : MonoBehaviour
     {
         Fear = Mathf.Min(maxFear, Fear + amount);
         _flashAlpha = Mathf.Max(_flashAlpha, Mathf.Clamp(0.2f + amount / 50f, 0.2f, 0.7f));
+        if (amount >= 10f) GameAudio.PlayScare();
         OnScared?.Invoke(amount);
     }
 

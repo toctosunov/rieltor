@@ -75,7 +75,13 @@ public class PlayerInteractor : MonoBehaviour
         }
 
         if (_isHolding && _current != null)
-            _current.OnInteractHeld(this, Time.deltaTime);
+            HoldTick();
+    }
+
+    private void HoldTick()
+    {
+        _current.OnInteractHeld(this, Time.deltaTime);
+        GameAudio.HoldLoop(_currentComp is Ghost);
     }
 
     private void StopHolding()
@@ -86,6 +92,7 @@ public class PlayerInteractor : MonoBehaviour
             _current.OnInteractCanceled(this);
 
         _isHolding = false;
+        GameAudio.StopHoldLoop();
     }
 
     private void SelectTarget()

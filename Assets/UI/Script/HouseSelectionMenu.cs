@@ -31,7 +31,7 @@ public class HouseSelectionMenu : MonoBehaviour
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         confirmYesButton.onClick.AddListener(OnConfirmYes);
-        confirmNoButton.onClick.AddListener(OnConfirmNo);
+        confirmNoButton.onClick.AddListener(() => { GameAudio.PlayUiClick(); OnConfirmNo(); });
         if (confirmPopup != null) confirmPopup.SetActive(false);
 
         BuildList();
@@ -53,6 +53,7 @@ public class HouseSelectionMenu : MonoBehaviour
     // Called when a card's Buy/Owned button is pressed.
     void OnCardButtonPressed(HouseData house)
     {
+        GameAudio.PlayUiClick();
         bool owned = PurchasedHousesManager.Instance.IsPurchased(house);
 
         if (owned)
@@ -95,6 +96,7 @@ public class HouseSelectionMenu : MonoBehaviour
         }
 
         PlayerWallet.Instance.Spend(house.purchasePrice);
+        _enterDelay = GameAudio.PlayPurchase();
         PurchasedHousesManager.Instance.MarkPurchased(house);
         RefreshMoneyText();
 
@@ -110,11 +112,25 @@ public class HouseSelectionMenu : MonoBehaviour
         if (confirmPopup != null) confirmPopup.SetActive(false);
     }
 
+    float _enterDelay;
+
+    System.Collections.IEnumerator LoadAfterDelay(string scene, float delay)
+    {
+        yield return new WaitForSeconds(delay);
+        SceneManager.LoadScene(scene);
+    }
+
     void EnterHouse(HouseData house)
     {
         // Pass the chosen house to the 3D scene via a static field so
         // the loading scene knows which HouseData to assemble from.
         GameSession.SelectedHouse = house;
+        if (_enterDelay > 0f)
+        {
+            StartCoroutine(LoadAfterDelay(house.sceneToLoad, _enterDelay));
+            return;
+        }
+
         SceneManager.LoadScene(house.sceneToLoad);
     }
 

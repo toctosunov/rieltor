@@ -28,6 +28,7 @@ public class DirtSpot : MonoBehaviour, IInteractable
         _progress += deltaTime;
         if (_progress < cleanDuration) return;
 
+        GameAudio.PlayDirtCleaned(transform.position);
         _tracker.ReportDirtCleaned();
         Destroy(gameObject);
     }

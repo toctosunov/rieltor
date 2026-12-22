@@ -55,6 +55,9 @@ public class Ghost : MonoBehaviour, IInteractable
     private float _fleeUntil;
     private float _nextScareTime;
     private float _nextFurnitureTime;
+    private AudioSource _voice;
+    private float _voicePitch = 1f;
+    private float _nextVoiceTime;
 
     public void Init(HouseConditionTracker tracker, List<Vector3> waypoints, List<Rigidbody> furniture)
     {
@@ -68,6 +71,12 @@ public class Ghost : MonoBehaviour, IInteractable
         _baseScale = transform.localScale;
         _bobPhase = Random.value * 10f;
 
+        // Positional voice: louder when the ghost is close.
+        _voice = gameObject.AddComponent<AudioSource>();
+        GameAudio.ConfigureGhostSource(_voice);
+        _voicePitch = Random.Range(0.9f, 1.1f);
+        _nextVoiceTime = Time.time + Random.Range(2f, 8f);
+
         // Grace period so the player isn't attacked the moment the house loads.
         _nextScareTime = Time.time + Random.Range(6f, 14f);
         _nextFurnitureTime = Time.time + Random.Range(4f, Mathf.Max(4.1f, furnitureCooldown));
@@ -78,6 +87,8 @@ public class Ghost : MonoBehaviour, IInteractable
     private void Update()
     {
         // A ghost that is being exorcised stands still.
+        if (Time.time >= _nextVoiceTime) PlayVoice();
+
         bool frozen = Time.time - _lastHeldTime < 0.3f;
         if (!frozen) Think(Time.deltaTime);
 
@@ -104,6 +115,7 @@ public class Ghost : MonoBehaviour, IInteractable
                 if (hasPlayer && Time.time >= _nextScareTime && dist <= detectRange)
                 {
                     _state = State.Chase;
+                    PlayVoice();
                     break;
                 }
 
@@ -176,12 +188,23 @@ public class Ghost : MonoBehaviour, IInteractable
 
         dir = (dir.normalized + Vector3.up * 0.15f).normalized;
         best.AddForce(dir * throwImpulse, ForceMode.Impulse);
+        GameAudio.PlayFurnitureThrow(best.position);
         best.AddTorque(Vector3.up * Random.Range(-5f, 5f), ForceMode.Impulse);
 
         // A flying sofa nearby startles the player a little.
         var player = PlayerFear.Instance;
         if (player != null && Flat(player.transform.position - best.position).sqrMagnitude < 16f)
             player.Scare(6f);
+    }
+
+    private void PlayVoice()
+    {
+        _nextVoiceTime = Time.time + GameAudio.GhostVoiceInterval();
+        var clip = GameAudio.GhostVoiceClip(type);
+        if (clip == null || _voice == null) return;
+
+        _voice.pitch = _voicePitch;
+        _voice.PlayOneShot(clip, GameAudio.GhostVolume);
     }
 
     private void MoveToward(Vector3 target, float speed, float dt)
@@ -243,6 +266,7 @@ public class Ghost : MonoBehaviour, IInteractable
         _progress += deltaTime;
         if (_progress < exorciseDuration) return;
 
+        GameAudio.PlayGhostBanished(transform.position);
         if (_tracker != null) _tracker.ReportGhostExorcised();
         Destroy(gameObject);
     }
