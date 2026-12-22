@@ -1,9 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Simple persistent money tracker. Attach to a GameObject in your
-/// first-loaded scene and call DontDestroyOnLoad, or convert to
-/// whatever save/economy system you already have.
+/// Persistent money tracker (stored in save.json via SaveSystem). Attach to a
+/// GameObject in your first-loaded scene; it survives scene loads.
 /// </summary>
 public class PlayerWallet : MonoBehaviour
 {
@@ -21,16 +20,30 @@ public class PlayerWallet : MonoBehaviour
         }
         Instance = this;
         DontDestroyOnLoad(gameObject);
-        Money = startingMoney;
+
+        var data = SaveSystem.Data;
+        Money = data.hasMoney ? data.money : startingMoney;
     }
 
     public void Spend(int amount)
     {
         Money = Mathf.Max(0, Money - amount);
+        Persist();
     }
 
     public void Earn(int amount)
     {
         Money += amount;
+        Persist();
+    }
+
+    // Marks the save as changed; it is written within a second or two
+    // (immediately when a house is purchased, and always on quit).
+    void Persist()
+    {
+        var data = SaveSystem.Data;
+        data.hasMoney = true;
+        data.money = Money;
+        SaveSystem.MarkDirty();
     }
 }

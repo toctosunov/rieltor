@@ -12,10 +12,12 @@ public class DirtSpot : MonoBehaviour, IInteractable
 
     private float _progress;
     private HouseConditionTracker _tracker;
+    private int _index = -1;
 
-    public void Init(HouseConditionTracker tracker)
+    public void Init(HouseConditionTracker tracker, int index = -1)
     {
         _tracker = tracker;
+        _index = index;
         _tracker.RegisterDirt();
     }
 
@@ -29,7 +31,7 @@ public class DirtSpot : MonoBehaviour, IInteractable
         if (_progress < cleanDuration) return;
 
         GameAudio.PlayDirtCleaned(transform.position);
-        _tracker.ReportDirtCleaned();
+        _tracker.ReportDirtCleaned(_index);
         Destroy(gameObject);
     }
 

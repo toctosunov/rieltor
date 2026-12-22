@@ -41,6 +41,7 @@ public class Ghost : MonoBehaviour, IInteractable
     private enum State { Roam, Chase, Flee }
 
     private HouseConditionTracker _tracker;
+    private int _index = -1;
     private List<Vector3> _waypoints;
     private List<Rigidbody> _furniture;
 
@@ -59,9 +60,10 @@ public class Ghost : MonoBehaviour, IInteractable
     private float _voicePitch = 1f;
     private float _nextVoiceTime;
 
-    public void Init(HouseConditionTracker tracker, List<Vector3> waypoints, List<Rigidbody> furniture)
+    public void Init(HouseConditionTracker tracker, List<Vector3> waypoints, List<Rigidbody> furniture, int index = -1)
     {
         _tracker = tracker;
+        _index = index;
         _tracker.RegisterGhost();
 
         _waypoints = waypoints;
@@ -267,7 +269,7 @@ public class Ghost : MonoBehaviour, IInteractable
         if (_progress < exorciseDuration) return;
 
         GameAudio.PlayGhostBanished(transform.position);
-        if (_tracker != null) _tracker.ReportGhostExorcised();
+        if (_tracker != null) _tracker.ReportGhostExorcised(_index);
         Destroy(gameObject);
     }
 

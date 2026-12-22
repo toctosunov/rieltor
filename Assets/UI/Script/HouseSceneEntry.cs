@@ -36,8 +36,9 @@ public class HouseSceneEntry : MonoBehaviour
         if (FindFirstObjectByType<CursorLocker>() == null)
             new GameObject("CursorLocker").AddComponent<CursorLocker>();
 
-        int seed = PurchasedHousesManager.Instance != null
-            ? PurchasedHousesManager.Instance.GetSeed(house)
+        var record = SaveSystem.FindHouse(house.houseId);
+        int seed = record != null
+            ? record.layoutSeed
             : Random.Range(int.MinValue, int.MaxValue);
 
         var result = RoomAssembler.Assemble(house, roomsParent, cellSize, seed);

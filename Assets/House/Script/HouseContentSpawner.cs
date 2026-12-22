@@ -9,16 +9,28 @@ using UnityEngine;
 /// own random streams derived from the layout seed (TЗ 8.1 "Condition
 /// Seed" / "Event Seed"), so dirt and ghost placement can later be
 /// changed independently of the room layout itself.
+///
+/// Dirt spots and ghosts are numbered in spawn order. Because everything is
+/// generated from the seed, the save file only has to remember those numbers:
+/// on the next visit, finished items are skipped (their random numbers are still
+/// consumed, so everything else lands exactly where it did before).
 /// </summary>
 public static class HouseContentSpawner
 {
     private const float GhostHoverHeight = 1.6f;
+
+    // Bump when the spawning logic changes in a way that shuffles dirt/ghost numbering;
+    // it resets saved progress instead of applying it to the wrong objects.
+    private const int ContentVersion = 1;
 
     public static HouseConditionTracker Populate(List<RoomAssembler.RoomInstance> rooms, HouseData house, int layoutSeed, Transform parent, float cellSize)
     {
         var trackerGO = new GameObject("HouseConditionTracker");
         trackerGO.transform.SetParent(parent, false);
         var tracker = trackerGO.AddComponent<HouseConditionTracker>();
+
+        var record = SaveSystem.FindHouse(house.houseId);
+        tracker.BindRecord(record);
 
         var conditionRng = new System.Random(unchecked(layoutSeed * 486187739 + 1));
         var eventRng = new System.Random(unchecked(layoutSeed * 1000003 + 7));
@@ -43,9 +55,12 @@ public static class HouseContentSpawner
             maxGhosts = 4;
         }
 
+        ValidateSavedProgress(record, house, minDirt, maxDirt, minGhosts, maxGhosts);
+
         int dirtLevel = conditionRng.Next(minDirt, Mathf.Max(minDirt, maxDirt) + 1);
+        int dirtIndex = 0;
         foreach (var room in rooms)
-            SpawnDirtInRoom(room.gameObject, house, dirtLevel, cellSize, conditionRng, tracker);
+            SpawnDirtInRoom(room.gameObject, house, dirtLevel, cellSize, conditionRng, tracker, ref dirtIndex);
 
         var furniture = FurnitureSpawner.Populate(rooms, cellSize, house.wallThickness, furnitureRng);
 
@@ -55,7 +70,34 @@ public static class HouseContentSpawner
         return tracker;
     }
 
-    private static void SpawnDirtInRoom(GameObject room, HouseData house, int dirtLevel, float cellSize, System.Random rng, HouseConditionTracker tracker)
+    // A stable fingerprint (string.GetHashCode / HashCode.Combine change between runs, so don't use them).
+    private static void ValidateSavedProgress(HousePurchaseRecord record, HouseData house, int minDirt, int maxDirt, int minGhosts, int maxGhosts)
+    {
+        if (record == null) return;
+
+        int hash = ContentVersion;
+        unchecked
+        {
+            hash = hash * 31 + minDirt;
+            hash = hash * 31 + maxDirt;
+            hash = hash * 31 + house.maxDirtSpotsPerRoom;
+            hash = hash * 31 + minGhosts;
+            hash = hash * 31 + maxGhosts;
+        }
+
+        if (record.contentHash == hash) return;
+
+        if (record.cleanedDirt.Count > 0 || record.exorcisedGhosts.Count > 0)
+            Debug.LogWarning($"HouseContentSpawner: dirt/ghost settings of '{house.name}' changed since the last visit, saved cleaning progress was reset.");
+
+        record.cleanedDirt.Clear();
+        record.exorcisedGhosts.Clear();
+        record.contentHash = hash;
+        SaveSystem.MarkDirty();
+    }
+
+    private static void SpawnDirtInRoom(GameObject room, HouseData house, int dirtLevel, float cellSize, System.Random rng,
+        HouseConditionTracker tracker, ref int dirtIndex)
     {
         // Ceil: any dirt level above 0 gives every room at least one spot.
         int count = Mathf.CeilToInt(Mathf.Lerp(0, house.maxDirtSpotsPerRoom, dirtLevel / 100f));
@@ -63,10 +105,21 @@ public static class HouseContentSpawner
 
         for (int i = 0; i < count; i++)
         {
+            // Always draw the random numbers, so skipped (already cleaned) spots don't shift the rest.
+            float x = NextFloat(rng, -half, half);
+            float z = NextFloat(rng, -half, half);
+            int index = dirtIndex++;
+
+            if (tracker.IsDirtAlreadyCleaned(index))
+            {
+                tracker.RegisterDirt(true);
+                continue;
+            }
+
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = "DirtSpot";
             go.transform.SetParent(room.transform, false);
-            go.transform.localPosition = new Vector3(NextFloat(rng, -half, half), 0.05f, NextFloat(rng, -half, half));
+            go.transform.localPosition = new Vector3(x, 0.05f, z);
             go.transform.localScale = new Vector3(0.4f, 0.08f, 0.4f);
 
             var renderer = go.GetComponent<Renderer>();
@@ -76,7 +129,7 @@ public static class HouseContentSpawner
             var col = go.GetComponent<Collider>();
             if (col != null) col.isTrigger = true;
 
-            go.AddComponent<DirtSpot>().Init(tracker);
+            go.AddComponent<DirtSpot>().Init(tracker, index);
         }
     }
 
@@ -117,7 +170,16 @@ public static class HouseContentSpawner
             ConfigureRandomGhost(ghost, rng, go.GetComponent<Renderer>());
             go.name = $"Ghost_{ghost.type}";
 
-            ghost.Init(tracker, waypoints, furniture);
+            // Banished in an earlier visit: it was built only to keep the random sequence identical.
+            if (tracker.IsGhostAlreadyExorcised(i))
+            {
+                tracker.RegisterGhost(true);
+                go.SetActive(false);
+                UnityEngine.Object.Destroy(go);
+                continue;
+            }
+
+            ghost.Init(tracker, waypoints, furniture, i);
         }
     }
 
