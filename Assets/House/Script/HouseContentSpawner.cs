@@ -167,6 +167,7 @@ public static class HouseContentSpawner
             body.useGravity = false;
 
             var ghost = go.AddComponent<Ghost>();
+            ghost.roomHalfSize = half;
             ConfigureRandomGhost(ghost, rng, go.GetComponent<Renderer>());
             go.name = $"Ghost_{ghost.type}";
 
@@ -183,7 +184,7 @@ public static class HouseContentSpawner
         }
     }
 
-    // Random type + stats. Colour hints at the type:
+    // Random type + timings. Colour hints at the type:
     // bluish = Wanderer, reddish = Stalker, greenish = Poltergeist.
     private static void ConfigureRandomGhost(Ghost ghost, System.Random rng, Renderer renderer)
     {
@@ -192,30 +193,41 @@ public static class HouseContentSpawner
 
         if (roll < 0.40)
         {
+            // Appears at a distance and rushes at the player.
             ghost.type = GhostType.Wanderer;
-            ghost.moveSpeed = NextFloat(rng, 2.6f, 3.6f);
-            ghost.detectRange = 9f;
-            ghost.scareCooldown = NextFloat(rng, 8f, 12f);
-            ghost.scareAmount = 16f;
+            ghost.hiddenMin = NextFloat(rng, 18f, 24f);
+            ghost.hiddenMax = ghost.hiddenMin + NextFloat(rng, 8f, 16f);
+            ghost.lifetime = NextFloat(rng, 8f, 11f);
+            ghost.appearMin = 5f;
+            ghost.appearMax = 7f;
+            ghost.moveSpeed = NextFloat(rng, 4f, 5.5f);
+            ghost.scareAmount = 18f;
             color = new Color(0.85f, 0.90f, 1.00f);
         }
         else if (roll < 0.70)
         {
+            // Appears right behind the player and creeps closer.
             ghost.type = GhostType.Stalker;
+            ghost.hiddenMin = NextFloat(rng, 28f, 36f);
+            ghost.hiddenMax = ghost.hiddenMin + NextFloat(rng, 10f, 18f);
+            ghost.lifetime = NextFloat(rng, 12f, 16f);
+            ghost.appearMin = 3.5f;
+            ghost.appearMax = 5f;
             ghost.moveSpeed = NextFloat(rng, 1.6f, 2.2f);
-            ghost.detectRange = 60f;
-            ghost.scareCooldown = NextFloat(rng, 10f, 14f);
-            ghost.scareAmount = 22f;
+            ghost.scareAmount = 24f;
             color = new Color(1.00f, 0.65f, 0.65f);
         }
         else
         {
+            // Throws furniture, often from nowhere.
             ghost.type = GhostType.Poltergeist;
-            ghost.moveSpeed = NextFloat(rng, 2.0f, 3.0f);
-            ghost.detectRange = 10f;
-            ghost.scareCooldown = NextFloat(rng, 10f, 14f);
+            ghost.hiddenMin = NextFloat(rng, 14f, 20f);
+            ghost.hiddenMax = ghost.hiddenMin + NextFloat(rng, 8f, 14f);
+            ghost.lifetime = NextFloat(rng, 8f, 10f);
+            ghost.appearMin = 2.5f;
+            ghost.appearMax = 3.5f;
+            ghost.furnitureCooldown = NextFloat(rng, 3f, 4.5f);
             ghost.scareAmount = 14f;
-            ghost.furnitureCooldown = NextFloat(rng, 5f, 9f);
             color = new Color(0.70f, 0.95f, 0.70f);
         }
 
