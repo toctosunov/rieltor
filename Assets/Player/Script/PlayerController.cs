@@ -9,6 +9,8 @@ public class PlayerController : MonoBehaviour
     [Header("Movement")]
     [SerializeField] private float moveSpeed = 5f;
     [SerializeField] private float rotationSpeed = 12f;
+    [Tooltip("Extra yaw (degrees) applied to the character so a model that faces the wrong way ends up facing its movement direction. Model looks turned LEFT of the movement -> positive value; turned RIGHT -> negative. Set 0 once the model itself is fixed.")]
+    [SerializeField] private float modelYawOffset = 45f;
 
     [Header("Jump")]
     [SerializeField] private float jumpForce = 5f;
@@ -136,7 +138,7 @@ public class PlayerController : MonoBehaviour
             return;
 
         Quaternion targetRotation =
-            Quaternion.LookRotation(moveDirection);
+            Quaternion.LookRotation(moveDirection) * Quaternion.Euler(0f, modelYawOffset, 0f);
 
         Quaternion rotation = Quaternion.Slerp(
             rb.rotation,

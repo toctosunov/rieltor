@@ -7,7 +7,8 @@ using UnityEngine.InputSystem;
 /// (not along the camera ray - in third person the camera always looks at the
 /// player, so a camera ray can't aim at things next to them), shows its prompt
 /// and drives hold-to-complete interaction.
-/// Input comes from PlayerInput (Send Messages): bind the "Clean" action in Player Actions.
+/// The "Clean" action is read from the PlayerInput on the same GameObject
+/// (bind it in Player Actions). While the key is physically held, the interaction runs.
 /// Must sit on the same GameObject as the PlayerInput component
 /// (HouseSceneEntry adds it automatically if the player doesn't have it).
 /// </summary>
@@ -24,13 +25,29 @@ public class PlayerInteractor : MonoBehaviour
     [Header("UI (optional)")]
     public TextMeshProUGUI promptText;     // created automatically if left empty
 
+    [Header("Debug")]
+    [Tooltip("Logs when an interaction starts/stops (tick it in Play Mode on the Player).")]
+    public bool debugLog;
+
     private IInteractable _current;
     private Component _currentComp;
-    private bool _buttonDown;
+    private InputAction _cleanAction;
+    private bool _buttonFromMessage;       // fallback, only used if the action can't be found
     private bool _isHolding;
+
+    // The real state of the key, read straight from the action every frame.
+    // (A "press" message whose "release" got lost can't leave it stuck on.)
+    private bool CleanHeld => _cleanAction != null ? _cleanAction.IsPressed() : _buttonFromMessage;
 
     private void Awake()
     {
+        var playerInput = GetComponent<PlayerInput>();
+        if (playerInput != null && playerInput.actions != null)
+            _cleanAction = playerInput.actions.FindAction("Clean", false);
+
+        if (_cleanAction == null)
+            Debug.LogWarning("PlayerInteractor: no 'Clean' action found on the PlayerInput, falling back to OnClean messages.");
+
         if (promptText == null)
         {
             promptText = RuntimeHud.CreateText(
@@ -44,18 +61,25 @@ public class PlayerInteractor : MonoBehaviour
         }
     }
 
-    // Input System (PlayerInput -> Send Messages)
+    private void OnDisable()
+    {
+        StopHolding();
+    }
+
+    // Input System (PlayerInput -> Send Messages), used only as a fallback
 
     public void OnClean(InputValue value)
     {
-        _buttonDown = value.isPressed;
-        if (!_buttonDown) StopHolding();
+        _buttonFromMessage = value.isPressed;
     }
 
     // Logic
 
     private void Update()
     {
+        bool held = CleanHeld;
+        if (!held) StopHolding();
+
         // Keep the current target while holding as long as it stays reachable.
         bool keep = _isHolding && _currentComp != null && IsReachable(_currentComp, interactRange + holdRangeBonus);
 
@@ -68,9 +92,10 @@ public class PlayerInteractor : MonoBehaviour
         UpdatePromptUI();
 
         // Holding E and walking on: start the next target automatically.
-        if (_buttonDown && !_isHolding && _current != null)
+        if (held && !_isHolding && _current != null)
         {
             _isHolding = true;
+            if (debugLog) Debug.Log("PlayerInteractor: start holding on " + _currentComp.name);
             _current.OnInteractStart(this);
         }
 
@@ -87,6 +112,8 @@ public class PlayerInteractor : MonoBehaviour
     private void StopHolding()
     {
         if (!_isHolding) return;
+
+        if (debugLog) Debug.Log("PlayerInteractor: stop holding");
 
         if (_currentComp != null)
             _current.OnInteractCanceled(this);
