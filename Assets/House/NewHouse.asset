@@ -29,9 +29,9 @@ MonoBehaviour:
   wallThickness: 0.2
   floorThickness: 0.2
   doorWidth: 1.2
-  minDirtLevel: 1
-  maxDirtLevel: 5
+  minDirtLevel: 30
+  maxDirtLevel: 70
   maxDirtSpotsPerRoom: 5
-  minGhosts: 1
-  maxGhosts: 5
+  minGhosts: 2
+  maxGhosts: 4
   isUnlocked: 0

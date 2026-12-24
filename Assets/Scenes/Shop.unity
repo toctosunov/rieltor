@@ -1715,6 +1715,69 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1607944568}
   m_CullTransparentMesh: 1
+--- !u!1 &1677607850
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1677607852}
+  - component: {fileID: 1677607851}
+  m_Layer: 0
+  m_Name: GameAudio
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1677607851
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1677607850}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a254c9741893f4e4d856bec4a60e0b79, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameAudio
+  ambientLoop: {fileID: 0}
+  ambientVolume: 0.35
+  ghostWanderer: {fileID: 8300000, guid: 295f3c441fddbf84b9ce9aaa25d28884, type: 3}
+  ghostStalker: {fileID: 8300000, guid: 39fbd8eb255f42149b5948103eb95e07, type: 3}
+  ghostPoltergeist: {fileID: 8300000, guid: 5a33ee315455b624798bde2376b7d497, type: 3}
+  ghostBanished: {fileID: 8300000, guid: 9366e7f7d340a1940b41e2ee6b258725, type: 3}
+  ghostVolume: 0.8
+  ghostHearingRange: 18
+  ghostVoiceMinInterval: 6
+  ghostVoiceMaxInterval: 14
+  scareStinger: {fileID: 8300000, guid: 291a58348cd8fc649956f8733a04e38b, type: 3}
+  cleanLoop: {fileID: 8300000, guid: 550a5878ceea8f844ad7ba9f333e42da, type: 3}
+  exorciseLoop: {fileID: 8300000, guid: b45ebc962ae12b444978e3a99fc7fa9b, type: 3}
+  dirtCleaned: {fileID: 8300000, guid: 03dd54e248cf8be4b83dfdf99cfc6847, type: 3}
+  furnitureThrow: {fileID: 8300000, guid: ab757d012b8341b438cde7d93ec25ff7, type: 3}
+  sfxVolume: 0.9
+  uiClick: {fileID: 8300000, guid: fa6ee7aaf137c65418e65598ca41275b, type: 3}
+  purchase: {fileID: 8300000, guid: ecba63a49b0d9f144b04ed117be963f6, type: 3}
+  uiVolume: 0.8
+--- !u!4 &1677607852
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1677607850}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 305.7004, y: 424.03192, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1805009415
 GameObject:
   m_ObjectHideFlags: 0
@@ -2321,3 +2384,4 @@ SceneRoots:
   - {fileID: 101232385}
   - {fileID: 1584320774}
   - {fileID: 1997195145}
+  - {fileID: 1677607852}
