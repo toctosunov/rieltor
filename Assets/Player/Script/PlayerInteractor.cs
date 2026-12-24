@@ -48,7 +48,11 @@ public class PlayerInteractor : MonoBehaviour
         if (_cleanAction == null)
             Debug.LogWarning("PlayerInteractor: no 'Clean' action found on the PlayerInput, falling back to OnClean messages.");
 
-        if (promptText == null)
+        if (promptText == null && GameHUD.Instance != null)
+            promptText = GameHUD.Instance.promptText;
+
+        // No GameHUD in the scene: build a bare-bones prompt so the game stays playable.
+        if (promptText == null && GameHUD.Instance == null)
         {
             promptText = RuntimeHud.CreateText(
                 "InteractPrompt",

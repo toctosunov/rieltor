@@ -39,6 +39,7 @@ public class GameAudio : MonoBehaviour
 
     private AudioSource _ambient;
     private AudioSource _sfx;
+    private AudioSource _ui;
     private AudioSource _loop;
 
     private void Awake()
@@ -50,6 +51,8 @@ public class GameAudio : MonoBehaviour
         _ambient.volume = ambientVolume;
 
         _sfx = NewSource(false);
+        _ui = NewSource(false);
+        _ui.ignoreListenerPause = true;   // menu clicks still sound while the game is paused
         _loop = NewSource(true);
     }
 
@@ -83,6 +86,11 @@ public class GameAudio : MonoBehaviour
         if (clip != null) _sfx.PlayOneShot(clip, volume);
     }
 
+    private void ShotUi(AudioClip clip, float volume)
+    {
+        if (clip != null) _ui.PlayOneShot(clip, volume);
+    }
+
     private static void At(AudioClip clip, Vector3 position, float volume)
     {
         if (clip != null) AudioSource.PlayClipAtPoint(clip, position, volume);
@@ -112,14 +120,14 @@ public class GameAudio : MonoBehaviour
 
     public static void PlayUiClick()
     {
-        if (Instance != null) Instance.Shot(Instance.uiClick, Instance.uiVolume);
+        if (Instance != null) Instance.ShotUi(Instance.uiClick, Instance.uiVolume);
     }
 
     /// <summary>Plays the purchase sound; returns how long to wait before leaving the scene so it isn't cut off.</summary>
     public static float PlayPurchase()
     {
         if (Instance == null || Instance.purchase == null) return 0f;
-        Instance.Shot(Instance.purchase, Instance.uiVolume);
+        Instance.ShotUi(Instance.purchase, Instance.uiVolume);
         return Mathf.Min(Instance.purchase.length, 0.8f);
     }
 

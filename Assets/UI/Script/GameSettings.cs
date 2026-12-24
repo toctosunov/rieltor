@@ -1,0 +1,58 @@
+using UnityEngine;
+
+/// <summary>
+/// Player options (volume, camera sensitivity, fullscreen). Stored in PlayerPrefs -
+/// settings are per-machine, so they are deliberately NOT part of the Steam Cloud save.
+/// Applied automatically at startup.
+/// </summary>
+public static class GameSettings
+{
+    private const string MasterKey = "settings.masterVolume";
+    private const string SensitivityKey = "settings.cameraSensitivity";
+    private const string FullscreenKey = "settings.fullscreen";
+
+    public static float MasterVolume { get; private set; } = 1f;
+    public static float CameraSensitivity { get; private set; } = 1f;
+    public static bool Fullscreen { get; private set; } = true;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void LoadAndApply()
+    {
+        MasterVolume = PlayerPrefs.GetFloat(MasterKey, 1f);
+        CameraSensitivity = PlayerPrefs.GetFloat(SensitivityKey, 1f);
+        Fullscreen = PlayerPrefs.GetInt(FullscreenKey, Screen.fullScreen ? 1 : 0) == 1;
+
+        AudioListener.volume = MasterVolume;
+        if (PlayerPrefs.HasKey(FullscreenKey)) ApplyFullscreen();
+    }
+
+    public static void SetMasterVolume(float value)
+    {
+        MasterVolume = Mathf.Clamp01(value);
+        AudioListener.volume = MasterVolume;
+        PlayerPrefs.SetFloat(MasterKey, MasterVolume);
+    }
+
+    public static void SetCameraSensitivity(float value)
+    {
+        CameraSensitivity = Mathf.Clamp(value, 0.1f, 5f);
+        PlayerPrefs.SetFloat(SensitivityKey, CameraSensitivity);
+    }
+
+    public static void SetFullscreen(bool value)
+    {
+        Fullscreen = value;
+        PlayerPrefs.SetInt(FullscreenKey, value ? 1 : 0);
+        ApplyFullscreen();
+    }
+
+    public static void Save()
+    {
+        PlayerPrefs.Save();
+    }
+
+    private static void ApplyFullscreen()
+    {
+        Screen.fullScreenMode = Fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
+    }
+}

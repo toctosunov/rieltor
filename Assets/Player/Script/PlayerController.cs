@@ -192,21 +192,24 @@ public class PlayerController : MonoBehaviour
         if (orbitalFollow == null)
             return;
 
+        if (Time.timeScale == 0f)
+            return;
+
         if (Mouse.current != null && Mouse.current.delta.IsActuated())
         {
             orbitalFollow.HorizontalAxis.Value +=
-                lookInput.x * mouseSensitivity;
+                lookInput.x * mouseSensitivity * GameSettings.CameraSensitivity;
 
             orbitalFollow.VerticalAxis.Value -=
-                lookInput.y * mouseSensitivity;
+                lookInput.y * mouseSensitivity * GameSettings.CameraSensitivity;
         }
         else
         {
             orbitalFollow.HorizontalAxis.Value +=
-                lookInput.x * gamepadSensitivity * Time.deltaTime;
+                lookInput.x * gamepadSensitivity * GameSettings.CameraSensitivity * Time.deltaTime;
 
             orbitalFollow.VerticalAxis.Value -=
-                lookInput.y * gamepadSensitivity * Time.deltaTime;
+                lookInput.y * gamepadSensitivity * GameSettings.CameraSensitivity * Time.deltaTime;
         }
     }
 

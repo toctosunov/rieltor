@@ -31,6 +31,12 @@ public class PlayerWallet : MonoBehaviour
         Persist();
     }
 
+    /// <summary>New game: back to the starting money (the save itself is wiped by SaveSystem.DeleteSave).</summary>
+    public void ResetToStart()
+    {
+        Money = startingMoney;
+    }
+
     public void Earn(int amount)
     {
         Money += amount;
