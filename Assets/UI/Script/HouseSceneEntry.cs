@@ -13,7 +13,7 @@ public class HouseSceneEntry : MonoBehaviour
 
     [Header("Grid layout")]
     [Tooltip("Must match the footprint (width/depth) your room prefabs are built to, so adjacent rooms line up.")]
-    public float cellSize = 10f;
+    public float cellSize = 7.4f;
 
     [Header("Player")]
     public GameObject playerPrefab;     // used if no player already exists in the scene
@@ -36,12 +36,14 @@ public class HouseSceneEntry : MonoBehaviour
         if (FindFirstObjectByType<CursorLocker>() == null)
             new GameObject("CursorLocker").AddComponent<CursorLocker>();
 
-        var record = SaveSystem.FindHouse(house.houseId);
+        var record = SteamHouse.Guest?null:SaveSystem.FindHouse(house.houseId);
         int seed = record != null
             ? record.layoutSeed
             : Random.Range(int.MinValue, int.MaxValue);
 
-        var result = RoomAssembler.Assemble(house, roomsParent, cellSize, seed);
+        seed=SteamHouse.Layout(seed);
+        SteamHouse.Enter(house.houseId,seed);
+        var result = RoomAssembler.Assemble(house, roomsParent, Mathf.Min(cellSize,7.4f), seed);
 
         if (!result.success)
             Debug.LogWarning("HouseSceneEntry: house layout generation did not fully succeed - the house may be incomplete. See earlier warnings/errors.");
@@ -50,6 +52,7 @@ public class HouseSceneEntry : MonoBehaviour
 
         var player = SpawnPlayer(result.entryRoom);
         EnsurePlayerComponents(player);
+        if(player) player.AddComponent<Workshop>();
         EnsureProgressHud();
     }
 

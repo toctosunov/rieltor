@@ -43,7 +43,7 @@ public class MainMenu : MonoBehaviour
         else if (settingsPanel != null && settingsPanel.activeSelf) CloseSettings();
     }
 
-    private static bool HasSave()
+    public static bool HasSave()
     {
         var data = SaveSystem.Data;
         return data.hasMoney || data.houses.Count > 0;
@@ -104,6 +104,7 @@ public class MainMenu : MonoBehaviour
 
     public void CloseSettings()
     {
+        GameSettings.Save();
         GameAudio.PlayUiClick();
         ShowMain();
     }

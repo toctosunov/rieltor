@@ -18,7 +18,12 @@ public class HouseConditionTracker : MonoBehaviour
 
     public float CleanlinessPercent => TotalDirtSpots == 0 ? 100f : (CleanedDirtSpots / (float)TotalDirtSpots) * 100f;
     public float GhostClearPercent => TotalGhosts == 0 ? 100f : (ExorcisedGhosts / (float)TotalGhosts) * 100f;
-    public bool IsFullyDone => CleanedDirtSpots >= TotalDirtSpots && ExorcisedGhosts >= TotalGhosts;
+    public int RepairsRequired {get;private set;}
+    public int RepairsDone {get;private set;}
+    public void SetRepairs(int done,int total){
+        RepairsRequired=total;RepairsDone=done;OnProgressChanged?.Invoke();
+    }
+    public bool IsFullyDone => RepairsDone>=RepairsRequired && CleanedDirtSpots >= TotalDirtSpots && ExorcisedGhosts >= TotalGhosts;
 
     public event Action OnProgressChanged;
 

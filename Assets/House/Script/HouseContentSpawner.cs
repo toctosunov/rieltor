@@ -17,7 +17,7 @@ using UnityEngine;
 /// </summary>
 public static class HouseContentSpawner
 {
-    private const float GhostHoverHeight = 1.6f;
+    private const float GhostHoverHeight = 1.12f;
 
     // Bump when the spawning logic changes in a way that shuffles dirt/ghost numbering;
     // it resets saved progress instead of applying it to the wrong objects.
@@ -29,7 +29,7 @@ public static class HouseContentSpawner
         trackerGO.transform.SetParent(parent, false);
         var tracker = trackerGO.AddComponent<HouseConditionTracker>();
 
-        var record = SaveSystem.FindHouse(house.houseId);
+        var record = SteamHouse.Guest?null:SaveSystem.FindHouse(house.houseId);
         tracker.BindRecord(record);
 
         var conditionRng = new System.Random(unchecked(layoutSeed * 486187739 + 1));
@@ -62,7 +62,19 @@ public static class HouseContentSpawner
         foreach (var room in rooms)
             SpawnDirtInRoom(room.gameObject, house, dirtLevel, cellSize, conditionRng, tracker, ref dirtIndex);
 
-        var furniture = FurnitureSpawner.Populate(rooms, cellSize, house.wallThickness, furnitureRng);
+        var furniture = FurnitureSpawner.Populate(rooms, cellSize, house.wallThickness, furnitureRng, dirtLevel, house.doorWidth);
+        SteamHouse.Furniture=furniture;
+
+        foreach(var room in rooms)
+            MessPlacement.Dress(room.gameObject.transform,cellSize/2-house.wallThickness);
+
+        // Reserve the same furniture surfaces even after a previous visit.
+        foreach(var room in rooms)
+            foreach(var spot in room.gameObject.GetComponentsInChildren<DirtSpot>())
+                if(tracker.IsDirtAlreadyCleaned(spot.Index)){
+                    spot.gameObject.SetActive(false);
+                    UnityEngine.Object.Destroy(spot.gameObject);
+                }
 
         int ghostCount = eventRng.Next(minGhosts, Mathf.Max(minGhosts, maxGhosts) + 1);
         SpawnGhosts(rooms, ghostCount, cellSize, parent, eventRng, tracker, furniture);
@@ -110,25 +122,12 @@ public static class HouseContentSpawner
             float z = NextFloat(rng, -half, half);
             int index = dirtIndex++;
 
-            if (tracker.IsDirtAlreadyCleaned(index))
-            {
-                tracker.RegisterDirt(true);
-                continue;
-            }
 
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = "DirtSpot";
-            go.transform.SetParent(room.transform, false);
-            go.transform.localPosition = new Vector3(x, 0.05f, z);
-            go.transform.localScale = new Vector3(0.4f, 0.08f, 0.4f);
 
-            var renderer = go.GetComponent<Renderer>();
-            if (renderer != null) renderer.material.color = new Color(0.35f, 0.25f, 0.15f);
-
-            // Trigger: the player can walk over it without snagging, the interactor still finds it.
-            var col = go.GetComponent<Collider>();
-            if (col != null) col.isTrigger = true;
-
+            var go = new GameObject("Mess "+index);
+            go.transform.SetParent(room.transform,false);
+            go.transform.localPosition=new Vector3(x,0,z);
+            go.transform.localScale=Vector3.one*.56f;
             go.AddComponent<DirtSpot>().Init(tracker, index);
         }
     }
@@ -154,21 +153,23 @@ public static class HouseContentSpawner
             Vector3 pos = room.gameObject.transform.position
                           + new Vector3(NextFloat(rng, -half, half), GhostHoverHeight, NextFloat(rng, -half, half));
 
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            var go = new GameObject("Visitor",typeof(CapsuleCollider));
             go.transform.SetParent(parent, true);
             go.transform.position = pos;
             go.transform.localScale = Vector3.one * 0.8f;
 
             // Trigger + kinematic body: ghosts never push the player or furniture around.
             var col = go.GetComponent<Collider>();
-            if (col != null) col.isTrigger = true;
+            col.isTrigger = true;
+            ((CapsuleCollider)col).height=1.32f;
+            ((CapsuleCollider)col).radius=.48f;
             var body = go.AddComponent<Rigidbody>();
             body.isKinematic = true;
             body.useGravity = false;
 
             var ghost = go.AddComponent<Ghost>();
             ghost.roomHalfSize = half;
-            ConfigureRandomGhost(ghost, rng, go.GetComponent<Renderer>());
+            ConfigureRandomGhost(ghost, rng);
             go.name = $"Ghost_{ghost.type}";
 
             // Banished in an earlier visit: it was built only to keep the random sequence identical.
@@ -184,12 +185,9 @@ public static class HouseContentSpawner
         }
     }
 
-    // Random type + timings. Colour hints at the type:
-    // bluish = Wanderer, reddish = Stalker, greenish = Poltergeist.
-    private static void ConfigureRandomGhost(Ghost ghost, System.Random rng, Renderer renderer)
+    private static void ConfigureRandomGhost(Ghost ghost, System.Random rng)
     {
         double roll = rng.NextDouble();
-        Color color;
 
         if (roll < 0.40)
         {
@@ -202,7 +200,6 @@ public static class HouseContentSpawner
             ghost.appearMax = 7f;
             ghost.moveSpeed = NextFloat(rng, 4f, 5.5f);
             ghost.scareAmount = 18f;
-            color = new Color(0.85f, 0.90f, 1.00f);
         }
         else if (roll < 0.70)
         {
@@ -215,7 +212,6 @@ public static class HouseContentSpawner
             ghost.appearMax = 5f;
             ghost.moveSpeed = NextFloat(rng, 1.6f, 2.2f);
             ghost.scareAmount = 24f;
-            color = new Color(1.00f, 0.65f, 0.65f);
         }
         else
         {
@@ -228,10 +224,8 @@ public static class HouseContentSpawner
             ghost.appearMax = 3.5f;
             ghost.furnitureCooldown = NextFloat(rng, 3f, 4.5f);
             ghost.scareAmount = 14f;
-            color = new Color(0.70f, 0.95f, 0.70f);
         }
 
-        if (renderer != null) renderer.material.color = color;
     }
 
     private static float NextFloat(System.Random rng, float min, float max) => (float)(rng.NextDouble() * (max - min) + min);

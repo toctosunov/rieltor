@@ -24,37 +24,12 @@ public class HouseListItemUI : MonoBehaviour
     {
         _house = house;
 
-        thumbnail.sprite = house.thumbnail;
-        nameText.text = house.displayName;
-        descriptionText.text = house.description;
-        priceText.text = $"${house.purchasePrice}";
-
         bool owned = PurchasedHousesManager.Instance != null &&
                      PurchasedHousesManager.Instance.IsPurchased(house);
         bool canAfford = PlayerWallet.Instance != null &&
                           PlayerWallet.Instance.Money >= house.purchasePrice;
 
-        if (lockedOverlay != null)
-            lockedOverlay.SetActive(!house.isUnlocked);
-
-        buyButton.onClick.RemoveAllListeners();
-
-        if (owned)
-        {
-            buyButtonLabel.text = "Owned";
-            buyButton.interactable = true; // still clickable to re-enter the house
-            buyButton.onClick.AddListener(() => onBuyConfirmed(house));
-        }
-        else if (!house.isUnlocked)
-        {
-            buyButtonLabel.text = "Locked";
-            buyButton.interactable = false;
-        }
-        else
-        {
-            buyButtonLabel.text = "Buy";
-            buyButton.interactable = canAfford;
-            buyButton.onClick.AddListener(() => onBuyConfirmed(house));
-        }
+        HomeUI.Card(this,house,owned,canAfford);
+        buyButton.onClick.AddListener(() => onBuyConfirmed(house));
     }
 }

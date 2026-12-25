@@ -8,9 +8,10 @@ public class PlayerController : MonoBehaviour
 {
     [Header("Movement")]
     [SerializeField] private float moveSpeed = 5f;
+    [SerializeField] private float walkSpeed = 2.15f;
     [SerializeField] private float rotationSpeed = 12f;
     [Tooltip("Extra yaw (degrees) applied to the character so a model that faces the wrong way ends up facing its movement direction. Model looks turned LEFT of the movement -> positive value; turned RIGHT -> negative. Set 0 once the model itself is fixed.")]
-    [SerializeField] private float modelYawOffset = 45f;
+    [SerializeField] private float modelYawOffset = 0f;
 
     [Header("Jump")]
     [SerializeField] private float jumpForce = 5f;
@@ -30,13 +31,47 @@ public class PlayerController : MonoBehaviour
 
     private bool jumpRequested;
 
-    private void Awake()
+    private Transform visual;
+
+    static PhysicsMaterial slide;
+    void Awake()
+    {
+        if(orbitalFollow)
+        {
+            var orbits=orbitalFollow.Orbits;
+            orbits.Center.Radius=2.84f;
+            orbits.Center.Height=1.66f;
+            orbits.Top.Height=3.05f;
+            orbits.Top.Radius=1.42f;
+            orbits.Bottom.Radius=1.83f;
+            orbitalFollow.Orbits=orbits;
+        }
+    }
+
+    public static void ConfigureBody(Rigidbody body,Transform feet)
+    {
+        if(!slide) slide=new PhysicsMaterial("Player slide"){
+            staticFriction=0,dynamicFriction=0,bounciness=0,
+            frictionCombine=PhysicsMaterialCombine.Minimum,
+            bounceCombine=PhysicsMaterialCombine.Minimum
+        };
+        var capsule=body.GetComponent<CapsuleCollider>();
+        capsule.radius=.39f;
+        capsule.sharedMaterial=slide;
+        if(feet && feet.TryGetComponent(out SphereCollider helper)) helper.enabled=false;
+        body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
+    }
+
+    private void OnEnable()
     {
         rb = GetComponent<Rigidbody>();
+        ConfigureBody(rb,groundCheck);
 
         rb.interpolation = RigidbodyInterpolation.Interpolate;
-        rb.constraints = RigidbodyConstraints.FreezeRotationX |
-                         RigidbodyConstraints.FreezeRotationZ;
+        // The capsule is symmetrical. Only the animated child needs to turn.
+        rb.constraints |= RigidbodyConstraints.FreezeRotation;
+        var animator = GetComponentInChildren<Animator>();
+        visual = animator ? animator.transform : null;
     }
 
     // Input System
@@ -53,7 +88,7 @@ public class PlayerController : MonoBehaviour
 
     public void OnJump(InputValue value)
     {
-        if (value.isPressed)
+        if (value.isPressed && !LobbyChat.Typing)
         {
             jumpRequested = true;
         }
@@ -63,9 +98,9 @@ public class PlayerController : MonoBehaviour
 
     private void FixedUpdate()
     {
+        if(PauseMenu.IsPaused || LobbyChat.Typing || Workshop.Blocked){jumpRequested=false;rb.linearVelocity=Vector3.up*rb.linearVelocity.y;return;}
         HandleMovement();
-        HandleRotation();
-        HandleJump();
+        if(Moving.Holding)jumpRequested=false;else HandleJump();
     }
 
     private void HandleMovement()
@@ -89,8 +124,12 @@ public class PlayerController : MonoBehaviour
 
         Vector3 velocity = rb.linearVelocity;
 
-        velocity.x = direction.x * moveSpeed * FearSpeedMultiplier();
-        velocity.z = direction.z * moveSpeed * FearSpeedMultiplier();
+        bool sprint = Keyboard.current?.leftShiftKey.isPressed == true ||
+                      Keyboard.current?.rightShiftKey.isPressed == true ||
+                      Gamepad.current?.leftStickButton.isPressed == true;
+        float speed = Moving.Holding?1.45f:(sprint ? moveSpeed : walkSpeed) * FearSpeedMultiplier();
+        velocity.x = direction.x * speed;
+        velocity.z = direction.z * speed;
 
         rb.linearVelocity = velocity;
     }
@@ -100,53 +139,17 @@ public class PlayerController : MonoBehaviour
         return PlayerFear.Instance != null ? PlayerFear.Instance.SpeedMultiplier : 1f;
     }
 
-    private void HandleRotation()
+    private void FaceTravelDirection()
     {
-        Vector3 direction = new Vector3(
-            moveInput.x,
-            0f,
-            moveInput.y
-        );
+        if (!visual || Time.deltaTime <= 0f) return;
+        Vector3 travel = rb.linearVelocity;
+        travel.y = 0f;
+        if (travel.sqrMagnitude < 0.0025f) return;
 
-        if (direction.sqrMagnitude < 0.01f)
-        {
-            // Y rotation isn't frozen (we need it free to turn the player),
-            // so physics contacts (standing against a wall/floor collider)
-            // can impart a small residual angular velocity that otherwise
-            // never gets cancelled while there's no move input, making the
-            // character slowly spin in place. Stop that here.
-            rb.angularVelocity = Vector3.zero;
-            return;
-        }
-
-        Transform cameraTransform = Camera.main.transform;
-
-        Vector3 forward = cameraTransform.forward;
-        Vector3 right = cameraTransform.right;
-
-        forward.y = 0f;
-        right.y = 0f;
-
-        forward.Normalize();
-        right.Normalize();
-
-        Vector3 moveDirection =
-            forward * moveInput.y +
-            right * moveInput.x;
-
-        if (moveDirection.sqrMagnitude < 0.01f)
-            return;
-
-        Quaternion targetRotation =
-            Quaternion.LookRotation(moveDirection) * Quaternion.Euler(0f, modelYawOffset, 0f);
-
-        Quaternion rotation = Quaternion.Slerp(
-            rb.rotation,
-            targetRotation,
-            rotationSpeed * Time.fixedDeltaTime
-        );
-
-        rb.MoveRotation(rotation);
+        float yaw = Mathf.Atan2(travel.x, travel.z) * Mathf.Rad2Deg + modelYawOffset;
+        float next = Mathf.MoveTowardsAngle(visual.eulerAngles.y, yaw,
+            rotationSpeed * Mathf.Rad2Deg * Time.deltaTime);
+        visual.rotation = Quaternion.Euler(0f, next, 0f);
     }
 
     private void HandleJump()
@@ -166,23 +169,27 @@ public class PlayerController : MonoBehaviour
         rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
     }
 
-    private bool IsGrounded()
+    void Update(){
+        if(Keyboard.current?.spaceKey.wasPressedThisFrame==true && !Workshop.Blocked && !LobbyChat.Typing && !PauseMenu.IsPaused)
+            jumpRequested=true;
+    }
+    public bool IsGrounded()
     {
-        if (groundCheck == null)
-            return false;
-
-        return Physics.CheckSphere(
-            groundCheck.position,
-            groundCheckRadius,
-            groundLayer,
-            QueryTriggerInteraction.Ignore
-        );
+        if(rb.linearVelocity.y>.15f)return false;
+        var b=GetComponent<CapsuleCollider>().bounds;
+        float radius=Mathf.Clamp(groundCheckRadius,.1f,b.extents.x*.9f);
+        foreach(var hit in Physics.SphereCastAll(b.center,radius,Vector3.down,b.extents.y-radius+.09f,
+            groundLayer.value | LayerMask.GetMask("Walls","Default"),QueryTriggerInteraction.Ignore)){
+            if(hit.rigidbody!=rb && !hit.transform.IsChildOf(transform) && hit.normal.y>.55f)return true;
+        }
+        return false;
     }
 
     // Camera
 
     private void LateUpdate()
     {
+        FaceTravelDirection();
         HandleCamera();
     }
 
@@ -192,7 +199,7 @@ public class PlayerController : MonoBehaviour
         if (orbitalFollow == null)
             return;
 
-        if (Time.timeScale == 0f)
+        if (PauseMenu.IsPaused || LobbyChat.Typing || Workshop.Shopping || Time.timeScale == 0f)
             return;
 
         if (Mouse.current != null && Mouse.current.delta.IsActuated())

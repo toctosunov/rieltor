@@ -56,16 +56,17 @@ public class Ghost : MonoBehaviour, IInteractable
     private List<Vector3> _waypoints;
     private List<Rigidbody> _furniture;
 
-    private Renderer _renderer;
+    Transform spirit,eyes,leftHand,rightHand;
     private Collider _collider;
     private AudioSource _voice;
     private float _voicePitch = 1f;
 
     private State _state = State.Hidden;
     private Vector3 _pos;
-    private Vector3 _baseScale;
+
     private float _bobPhase;
     private float _progress;
+    public float ActionProgress => Mathf.Clamp01(_progress / Mathf.Max(0.001f, exorciseDuration));
     private float _lastHeldTime = -100f;
     private float _stateUntil;          // Hidden: when to appear. Visible: when to start vanishing.
     private float _scaleFactor;         // 0 = invisible, 1 = fully there (pop in / shrink away)
@@ -83,10 +84,11 @@ public class Ghost : MonoBehaviour, IInteractable
         _furniture = furniture;
 
         _pos = transform.position;
-        _baseScale = transform.localScale;
+
         _bobPhase = Random.value * 10f;
 
-        _renderer = GetComponent<Renderer>();
+        spirit=VisitorArt.Pivot(transform,"Spirit",Vector3.zero);
+        VisitorArt.AnimateGhost(spirit,type,out eyes,out leftHand,out rightHand);
         _collider = GetComponent<Collider>();
 
         // Positional voice: louder when the ghost is close.
@@ -100,8 +102,42 @@ public class Ghost : MonoBehaviour, IInteractable
         _stateUntil = Time.time + Random.Range(hiddenMin, hiddenMax) + 10f;
     }
 
+    public int Index=>_index;
+    public bool Present=>_state==State.Visible;
+    ulong targetPeer;
+    float heading;
+    public float Heading=>heading;
+    Vector3 Target(PlayerFear local)
+    {
+        if(targetPeer!=0 && SteamHouse.FindTarget(targetPeer,out var position))return position;
+        targetPeer=0;
+        return local.transform.position;
+    }
+    void Face(Vector3 delta)
+    {
+        delta.y=0;
+        if(delta.sqrMagnitude>.00001f)heading=Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg;
+    }
+    public void Sync(float amount,bool visible,Vector3 at,float yaw)
+    {
+        if(amount>=1){OnInteractHeld(null,exorciseDuration);return;}
+        _progress=amount*exorciseDuration;
+        if(visible!=Present){
+            SetPresent(visible);
+            if(visible)PlayVoice();
+        }
+        _state=visible?State.Visible:State.Hidden;
+        transform.position=_pos=at;
+        heading=yaw;
+    }
+    void LateUpdate()
+    {
+        if(Present && spirit)
+            spirit.rotation=Quaternion.Euler(0,heading,Mathf.Sin((Time.time+_bobPhase)*2.7f)*6);
+    }
     private void Update()
     {
+        if(SteamHouse.Guest){UpdateVisuals(Time.deltaTime);return;}
         float dt = Time.deltaTime;
         bool frozen = Time.time - _lastHeldTime < 0.3f;
 
@@ -124,6 +160,7 @@ public class Ghost : MonoBehaviour, IInteractable
             return;
         }
 
+        targetPeer=SteamHouse.ChooseTarget();
         // Poltergeists often just send a piece of furniture flying out of nowhere.
         if (type == GhostType.Poltergeist && Random.value < 0.5f && ThrowFurniture())
         {
@@ -137,11 +174,11 @@ public class Ghost : MonoBehaviour, IInteractable
 
     private bool TryManifest(PlayerFear player)
     {
-        Vector3 playerPos = player.transform.position;
+        Vector3 playerPos = Target(player);
         Vector3 roomCenter = NearestWaypoint(playerPos);
 
-        var cam = Camera.main;
-        float baseYaw = cam != null ? cam.transform.eulerAngles.y : player.transform.eulerAngles.y;
+        var cam = targetPeer==0?Camera.main:null;
+        float baseYaw = cam != null ? cam.transform.eulerAngles.y : Random.Range(0f,360f);
 
         // Pick a spot in the player's room, preferably one they can't see right now.
         bool found = false;
@@ -153,7 +190,8 @@ public class Ghost : MonoBehaviour, IInteractable
             float angle = type == GhostType.Stalker
                 ? baseYaw + 180f + Random.Range(-50f, 50f)      // right behind the camera
                 : Random.Range(0f, 360f);
-            float dist = Random.Range(appearMin, appearMax);
+            float limit = roomHalfSize * .96f;
+            float dist = Random.Range(Mathf.Min(appearMin,limit*.81f), Mathf.Min(appearMax,limit));
 
             Vector3 candidate = playerPos + Quaternion.Euler(0f, angle, 0f) * Vector3.forward * dist;
             candidate.y = _pos.y;
@@ -173,6 +211,7 @@ public class Ghost : MonoBehaviour, IInteractable
         if (!found) return false;
 
         _pos = best;
+        Face(playerPos-_pos);
         transform.position = _pos;
         _progress = 0f;
         _scaleFactor = 0f;
@@ -184,7 +223,7 @@ public class Ghost : MonoBehaviour, IInteractable
         SetPresent(true);
 
         PlayVoice();
-        player.Scare(6f);   // a small startle, too weak to trigger the big stinger
+        SteamHouse.ScareTarget(targetPeer,6f);   // a small startle, too weak to trigger the big stinger
         return true;
     }
 
@@ -205,10 +244,11 @@ public class Ghost : MonoBehaviour, IInteractable
         var player = PlayerFear.Instance;
         if (player != null)
         {
-            Vector3 playerPos = player.transform.position;
+            Vector3 playerPos = Target(player);
 
             if (type == GhostType.Poltergeist)
             {
+                Face(playerPos-_pos);
                 if (Time.time >= _nextFurnitureTime)
                 {
                     _nextFurnitureTime = Time.time + furnitureCooldown * Random.Range(0.8f, 1.2f);
@@ -222,7 +262,7 @@ public class Ghost : MonoBehaviour, IInteractable
                 if (Flat(playerPos - _pos).magnitude <= scareDistance)
                 {
                     _scared = true;
-                    player.Scare(scareAmount);
+                    SteamHouse.ScareTarget(targetPeer,scareAmount);
                     PlayVoice();
                     _stateUntil = Time.time + lingerAfterScare;   // the window to banish it
                 }
@@ -238,13 +278,13 @@ public class Ghost : MonoBehaviour, IInteractable
         var player = PlayerFear.Instance;
         if (player == null || _furniture == null) return false;
 
-        Vector3 playerPos = player.transform.position;
+        Vector3 playerPos = Target(player);
 
         Rigidbody best = null;
         float bestSqr = furnitureReach * furnitureReach;
         foreach (var rb in _furniture)
         {
-            if (rb == null) continue;
+            if (rb == null || !rb.GetComponent<BoxCollider>().enabled || rb.mass>20 || Moving.Busy(rb)) continue;
             float sqr = Flat(rb.position - playerPos).sqrMagnitude;
             if (sqr < 2.25f || sqr >= bestSqr) continue;   // not something that is right on top of the player
             bestSqr = sqr;
@@ -254,12 +294,12 @@ public class Ghost : MonoBehaviour, IInteractable
         if (best == null) return false;
 
         Vector3 dir = (Flat(playerPos - best.position).normalized + Vector3.up * 0.15f).normalized;
-        best.AddForce(dir * throwImpulse, ForceMode.Impulse);
-        best.AddTorque(Vector3.up * Random.Range(-5f, 5f), ForceMode.Impulse);
+        Moving.Toss(best,dir*throwImpulse/best.mass);
+        
         GameAudio.PlayFurnitureThrow(best.position);
 
         // A flying sofa nearby startles the player a little.
-        if (bestSqr < 25f) player.Scare(6f);
+        if (bestSqr < 25f) SteamHouse.ScareTarget(targetPeer,6f);
         return true;
     }
 
@@ -274,10 +314,13 @@ public class Ghost : MonoBehaviour, IInteractable
         _scaleFactor = Mathf.MoveTowards(_scaleFactor, target, rate * dt);
 
         float exorcised = 1f - 0.5f * Mathf.Clamp01(_progress / exorciseDuration);
-        transform.localScale = _baseScale * _scaleFactor * exorcised;
+        // Keep the interaction trigger stable while the visible spirit shrinks.
+        spirit.localScale = Vector3.one * _scaleFactor * exorcised;
+        float now = Time.time + _bobPhase;
+        VisitorArt.Pose(eyes,leftHand,rightHand,type,now,ActionProgress);
 
         float yOffset = Mathf.Sin(Time.time * bobSpeed + _bobPhase) * bobHeight;
-        transform.position = _pos + Vector3.up * yOffset;
+        transform.position = _pos + Vector3.up * (SteamHouse.Guest?0:yOffset);
 
         if (_vanishing && _scaleFactor <= 0f)
             Hide();
@@ -294,7 +337,7 @@ public class Ghost : MonoBehaviour, IInteractable
 
     private void SetPresent(bool present)
     {
-        if (_renderer != null) _renderer.enabled = present;
+        if (spirit) spirit.gameObject.SetActive(present);
         if (_collider != null) _collider.enabled = present;
     }
 
@@ -310,6 +353,7 @@ public class Ghost : MonoBehaviour, IInteractable
     private void MoveToward(Vector3 target, float speed, float dt)
     {
         target.y = _pos.y;
+        Face(target-_pos);
         _pos = Vector3.MoveTowards(_pos, target, speed * dt);
     }
 
@@ -351,7 +395,11 @@ public class Ghost : MonoBehaviour, IInteractable
 
     // IInteractable
 
-    public string GetPrompt() => "Удерживайте E, чтобы изгнать призрака";
+    public string GetPrompt()
+    {
+        string who=type==GhostType.Wanderer?"моряка":type==GhostType.Stalker?"кота":"полтергейста";
+        return $"Удерживайте E, чтобы изгнать {who}";
+    }
 
     public void OnInteractStart(PlayerInteractor interactor)
     {
@@ -360,10 +408,12 @@ public class Ghost : MonoBehaviour, IInteractable
 
     public void OnInteractHeld(PlayerInteractor interactor, float deltaTime)
     {
+        if(ActionProgress>=1)return;
         _lastHeldTime = Time.time;
         _progress += deltaTime;
         if (_progress < exorciseDuration) return;
 
+        WorkFX.Burst(transform.position,true);
         GameAudio.PlayGhostBanished(transform.position);
         if (_tracker != null) _tracker.ReportGhostExorcised(_index);
         Destroy(gameObject);

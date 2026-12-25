@@ -28,7 +28,7 @@ public static class RoomGeometryBuilder
         float half = cellSize / 2f;
         float wallHeight = house.wallHeight;
         float wallThickness = house.wallThickness;
-        float doorWidth = Mathf.Min(house.doorWidth, cellSize - 0.4f);
+        float doorWidth = Mathf.Min(Mathf.Max(1.55f,house.doorWidth), cellSize - 0.4f);
         float floorThickness = house.floorThickness;
 
         int wallsLayer = GetWallsLayer();
@@ -51,20 +51,31 @@ public static class RoomGeometryBuilder
         return root;
     }
 
+    private static Material shell;
+
+    private static GameObject CreateSurface()
+    {
+        // Runtime primitives may carry the built-in Standard shader in a URP player.
+        if (!shell) shell = Resources.Load<Material>("Interiors/RoomShell");
+        var surface = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        surface.GetComponent<MeshRenderer>().sharedMaterial = shell;
+        return surface;
+    }
+
     private static void BuildFloor(Transform parent, float cellSize, float thickness, RoomType type, int layer)
     {
-        var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var floor = CreateSurface();
         floor.name = "Floor";
         floor.transform.SetParent(parent, false);
         floor.transform.localPosition = new Vector3(0f, -thickness / 2f, 0f);
         floor.transform.localScale = new Vector3(cellSize, thickness, cellSize);
-        TintRenderer(floor, GetColorForType(type));
+        
         SetLayer(floor, layer);
     }
 
     private static void BuildCeiling(Transform parent, float cellSize, float thickness, float wallHeight, int layer)
     {
-        var ceiling = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var ceiling = CreateSurface();
         ceiling.name = "Ceiling";
         ceiling.transform.SetParent(parent, false);
         ceiling.transform.localPosition = new Vector3(0f, wallHeight + thickness / 2f, 0f);
@@ -118,7 +129,7 @@ public static class RoomGeometryBuilder
 
     private static void CreateWallCube(Transform parent, string name, Vector3 localPos, Vector3 size, int layer)
     {
-        var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var wall = CreateSurface();
         wall.name = $"Wall_{name}";
         wall.transform.SetParent(parent, false);
         wall.transform.localPosition = localPos;
@@ -129,7 +140,11 @@ public static class RoomGeometryBuilder
     private static void TintRenderer(GameObject go, Color color)
     {
         var renderer = go.GetComponent<Renderer>();
-        if (renderer != null) renderer.material.color = color;
+        if(renderer!=null) {
+            var props=new MaterialPropertyBlock();
+            props.SetColor("_BaseColor",color);
+            renderer.SetPropertyBlock(props);
+        }
     }
 
     private static int GetWallsLayer()

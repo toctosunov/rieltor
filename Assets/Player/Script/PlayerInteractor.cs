@@ -34,6 +34,7 @@ public class PlayerInteractor : MonoBehaviour
     private InputAction _cleanAction;
     private bool _buttonFromMessage;       // fallback, only used if the action can't be found
     private bool _isHolding;
+    public Component HeldTarget => _isHolding ? _currentComp : null;
 
     // The real state of the key, read straight from the action every frame.
     // (A "press" message whose "release" got lost can't leave it stuck on.)
@@ -81,11 +82,11 @@ public class PlayerInteractor : MonoBehaviour
 
     private void Update()
     {
-        bool held = CleanHeld;
+        bool held = !Workshop.Building && !Moving.Holding && !Workshop.Blocked && !Workshop.Finishing && !PauseMenu.IsPaused && !LobbyChat.Typing && CleanHeld;
         if (!held) StopHolding();
 
         // Keep the current target while holding as long as it stays reachable.
-        bool keep = _isHolding && _currentComp != null && IsReachable(_currentComp, interactRange + holdRangeBonus);
+        bool keep = _isHolding && _currentComp != null && CanHold(_currentComp, transform.position);
 
         if (!keep)
         {
@@ -93,6 +94,9 @@ public class PlayerInteractor : MonoBehaviour
             SelectTarget();
         }
 
+        if(_currentComp is DirtSpot dirt && !Workshop.CanUse(dirt.Tool)){
+            held=false;StopHolding();
+        }
         UpdatePromptUI();
 
         // Holding E and walking on: start the next target automatically.
@@ -100,7 +104,7 @@ public class PlayerInteractor : MonoBehaviour
         {
             _isHolding = true;
             if (debugLog) Debug.Log("PlayerInteractor: start holding on " + _currentComp.name);
-            _current.OnInteractStart(this);
+            if(!SteamHouse.Guest)_current.OnInteractStart(this);
         }
 
         if (_isHolding && _current != null)
@@ -109,8 +113,8 @@ public class PlayerInteractor : MonoBehaviour
 
     private void HoldTick()
     {
-        _current.OnInteractHeld(this, Time.deltaTime);
-        GameAudio.HoldLoop(_currentComp is Ghost);
+        if(!SteamHouse.Guest)_current.OnInteractHeld(this, Time.deltaTime*(_currentComp is DirtSpot?Workshop.Rate:1));
+        if(_currentComp is Ghost)GameAudio.HoldLoop(true);
     }
 
     private void StopHolding()
@@ -143,8 +147,11 @@ public class PlayerInteractor : MonoBehaviour
             if (interactable == null) continue;
 
             float d = Vector3.Distance(origin, col.ClosestPoint(origin));
-            if (d > interactRange || d >= best) continue;
-            if (!HasLineOfSight(col)) continue;
+            if (d > interactRange) continue;
+            if(interactable is DirtSpot dirt && !Reach(dirt,origin))continue;
+            if(interactable is DirtSpot spot && !Workshop.CanUse(spot.Tool))d+=interactRange+1;
+            if(d>=best)continue;
+            if (!HasLineOfSight(col,origin)) continue;
 
             best = d;
             _current = interactable;
@@ -152,21 +159,26 @@ public class PlayerInteractor : MonoBehaviour
         }
     }
 
-    private bool IsReachable(Component comp, float range)
+    static bool Reach(DirtSpot spot,Vector3 origin){
+        var d=Vector3.ProjectOnPlane(origin-spot.transform.position,Vector3.up);
+        float range=spot.Tool is 1 or 2 or 3?1.38f:1.04f;
+        return d.sqrMagnitude<=range*range;
+    }
+    public bool CanHold(Component comp, Vector3 origin)
     {
         var col = comp.GetComponent<Collider>();
         if (col == null) return false;
 
-        Vector3 origin = transform.position;
-        if (Vector3.Distance(origin, col.ClosestPoint(origin)) > range) return false;
-        return HasLineOfSight(col);
+        if (!col.enabled || !col.gameObject.activeInHierarchy || Vector3.Distance(origin, col.ClosestPoint(origin)) > interactRange + holdRangeBonus) return false;
+        if(comp is DirtSpot dirt && !Reach(dirt,origin))return false;
+        return HasLineOfSight(col,origin);
     }
 
     // Only walls (static colliders) block the view. Furniture, flying objects
     // and other interactables are treated as transparent.
-    private bool HasLineOfSight(Collider target)
+    private bool HasLineOfSight(Collider target,Vector3 origin)
     {
-        Vector3 from = transform.position + Vector3.up * eyeOffset;
+        Vector3 from = origin + Vector3.up * eyeOffset;
         Vector3 to = target.bounds.center;
         Vector3 delta = to - from;
         float dist = delta.magnitude;
@@ -186,6 +198,6 @@ public class PlayerInteractor : MonoBehaviour
     private void UpdatePromptUI()
     {
         if (promptText == null) return;
-        promptText.text = _current != null ? _current.GetPrompt() : string.Empty;
+        promptText.text = Workshop.Building || Workshop.Blocked || Workshop.Finishing ? "" : _current != null ? _current.GetPrompt() : string.Empty;
     }
 }

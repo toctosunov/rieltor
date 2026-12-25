@@ -30,6 +30,8 @@ public class PauseMenu : MonoBehaviour
     [Tooltip("Switched off while paused. Put the CinemachineInputAxisController of the FreeLook camera here, so the mouse can't turn the camera behind the menu.")]
     public Behaviour[] disableWhilePaused;
 
+    [System.NonSerialized] public HouseSelectionMenu purchaseDialog;
+
     private void Awake()
     {
         IsPaused = false;
@@ -56,8 +58,9 @@ public class PauseMenu : MonoBehaviour
 
         bool pressed = (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
                        || (gamepad != null && gamepad.startButton.wasPressedThisFrame);
-        if (!pressed) return;
+        if (!pressed || Workshop.MenuKey || LobbyChat.Typing) return;
 
+        if (!IsPaused && purchaseDialog && purchaseDialog.CancelPendingPurchase()) return;
         if (!IsPaused) Pause();
         else if (settingsPanel != null && settingsPanel.activeSelf) CloseSettings();
         else Resume();
@@ -74,8 +77,8 @@ public class PauseMenu : MonoBehaviour
         if (IsPaused) return;
 
         IsPaused = true;
-        Time.timeScale = 0f;
-        AudioListener.pause = true;
+        Time.timeScale = SteamHouse.Online?1f:0f;
+        AudioListener.pause = !SteamHouse.Online;
         SetBehaviours(false);
         CursorLocker.SetSuspended(true);
 
@@ -106,6 +109,7 @@ public class PauseMenu : MonoBehaviour
 
     public void CloseSettings()
     {
+        GameSettings.Save();
         GameAudio.PlayUiClick();
         ShowPausePanel();
     }

@@ -66,7 +66,7 @@ public class HouseSelectionMenu : MonoBehaviour
         _pendingHouse = house;
         if (confirmPopup != null)
         {
-            confirmPopupText.text = $"Buy \"{house.displayName}\" for ${house.purchasePrice}?";
+            confirmPopupText.text = $"Купить «{HomeUI.HouseName(house)}» за ${house.purchasePrice}?";
             confirmPopup.SetActive(true);
         }
         else
@@ -104,6 +104,14 @@ public class HouseSelectionMenu : MonoBehaviour
         _pendingHouse = null;
 
         EnterHouse(house);
+    }
+
+    public bool CancelPendingPurchase()
+    {
+        if (!confirmPopup || !confirmPopup.activeSelf) return false;
+        GameAudio.PlayUiClick();
+        OnConfirmNo();
+        return true;
     }
 
     void OnConfirmNo()
